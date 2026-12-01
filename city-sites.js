@@ -2,40 +2,87 @@ import {coords,escapeHTML as esc} from './atlas-data.js';
 
 export const siteKinds={
   airport:{label:'Airport',glyph:'plane',color:'#36596c'},
-  port:{label:'Container port',glyph:'anchor',color:'#316c72'},
+  port:{label:'Port',glyph:'anchor',color:'#316c72'},
   rail:{label:'Railway station',glyph:'train',color:'#855637'},
   park:{label:'Public park',glyph:'tree',color:'#476d49'},
-  garden:{label:'Classical garden',glyph:'pagoda',color:'#577344'},
+  garden:{label:'Garden',glyph:'pagoda',color:'#577344'},
   museum:{label:'Museum',glyph:'museum',color:'#815369'},
   university:{label:'University',glyph:'cap',color:'#715884'},
+  harbor:{label:'Harbor',glyph:'anchor',color:'#39727b',art:'port'},
+  temple:{label:'Temple',glyph:'pagoda',color:'#90663f',art:'garden'},
+  monastery:{label:'Monastery',glyph:'pagoda',color:'#87644b',art:'garden'},
+  heritage:{label:'World Heritage',glyph:'museum',color:'#916748',art:'museum'},
+  college:{label:'College',glyph:'cap',color:'#725b7a',art:'university'},
+  lake:{label:'Lake',glyph:'water',color:'#507e88',art:'water'},
+  spring:{label:'Spring',glyph:'water',color:'#527d77',art:'water'},
+  peak:{label:'Mountain peak',glyph:'mountain',color:'#6f7769'},
+  mountain:{label:'Mountain',glyph:'mountain',color:'#6a775d',art:'peak'},
+  pass:{label:'Mountain pass',glyph:'mountain',color:'#8a765b',art:'peak'},
+  reservoir:{label:'Reservoir',glyph:'water',color:'#467b88',art:'water'},
+  bridge:{label:'Bridge',glyph:'bridge',color:'#99734f'},
+  pagoda:{label:'Pagoda',glyph:'pagoda',color:'#9c6345',art:'garden'},
+  historic:{label:'Historic site',glyph:'gate',color:'#81614b',art:'garden'},
+  ruins:{label:'Ruins',glyph:'fort',color:'#786b5c',art:'ruins'},
+  monument:{label:'Monument',glyph:'tower',color:'#8b7457',art:'ruins'},
+  reserve:{label:'Nature reserve',glyph:'tree',color:'#527452',art:'park'},
+  wharf:{label:'Wharf',glyph:'anchor',color:'#47787c',art:'port'},
   finance:{label:'Financial district',glyph:'tower',color:'#866538'}
 };
 
-export function siteDirectory(sites,selection){
+function distanceKm(a,b){
+  const rad=Math.PI/180,sin=Math.sin;
+  const h=sin((a.lat-b.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*sin((a.lon-b.lon)*rad/2)**2;
+  return 12742.0176*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+function distanceLabel(n){return (n<1?Math.round(n*1000)+' m':Math.round(n)+' km');}
+export function siteDirectory(sites,selection,city,localKm){
   const site=sites.find(item=>item.id===selection);
   if(site){
     const kind=siteKinds[site.kind];
-    const links=(site.connections||[]).map(connection=>{
+    const links=(site.connections||[]).filter(connection=>sites.some(p=>p.id===connection.site)).map(connection=>{
       const destination=sites.find(p=>p.id===connection.site);
       return '<div class="site-connection"><b>'+esc(connection.service)+'</b><small>'+esc(connection.terminals)+
         ' · <a href="'+esc(connection.source)+'" target="_blank" rel="noopener">Line reference ↗</a></small>'+
         '<button type="button" data-city-site="'+esc(destination.id)+'">Locate '+esc(destination.short)+' →</button></div>';
     }).join('');
-    const rail=site.kind==='rail'?'<button class="site-back" type="button" data-rail-hub="'+esc(site.id)+'">Explore rail corridors →</button>':'';
+    const rail=site.corridor?'<button class="site-back" type="button" data-rail-hub="'+esc(site.id)+'">Explore rail corridors →</button>':'';
     return '<button type="button" class="site-back" data-city-site="all">‹ All city sites</button>'+
       '<div class="site-description" aria-live="polite"><small>'+esc(kind.label)+'</small><h3>'+esc(site.name)+'</h3>'+
-      '<span lang="zh">'+esc(site.zh)+'</span><p>'+esc(site.note)+'</p><footer>'+esc(coords(site.lat,site.lon))+
+      (site.zh?'<span lang="zh">'+esc(site.zh)+'</span>':'')+(site.note?'<p>'+esc(site.note)+'</p>':'')+
+      '<p>'+distanceLabel(distanceKm(city,site))+' from the '+esc(city.name)+' city point</p><footer>'+esc(coords(site.lat,site.lon))+
       ' · <a href="'+esc(site.source)+'" target="_blank" rel="noopener">Source record ↗</a></footer>'+links+rail+'</div>';
   }
-  return '<h3>City sites <small>'+sites.length+'</small></h3><div class="city-site-list">'+sites.map(item=>{
+  const entries=sites.map(item=>({item,distance:distanceKm(city,item)})).sort((a,b)=>a.distance-b.distance);
+  const section=(items,title)=>!items.length?'':'<h4>'+title+'</h4>'+items.map(({item,distance})=>{
     const kind=siteKinds[item.kind];
     return '<button type="button" data-city-site="'+esc(item.id)+'"><i style="background:'+kind.color+'"></i><strong>'+
-      esc(item.short)+'</strong><small>'+esc(kind.label)+'</small></button>';
-  }).join('')+'</div>';
+      esc(item.short)+'</strong><small>'+esc(kind.label)+' · '+distanceLabel(distance)+'</small></button>';
+  }).join('');
+  const near=entries.filter(e=>e.distance<=localKm),regional=entries.filter(e=>e.distance>localKm);
+  const message=near.length?'':'<p class="site-range">No cataloged sites within '+localKm+' km.</p>';
+  return '<h3>City sites <small>'+sites.length+'</small></h3>'+message+'<div class="city-site-list">'+
+    section(near,'Within '+localKm+' km')+section(regional,'Farther from '+esc(city.name))+'</div>';
 }
 
 // Original game miniatures share an isometric base. Their size is independent of site area.
 const scenery={
+  water:[
+    ['#899c6c','M1 24L25 11L49 21L24 34Z'],['#78a7ac','M4 24Q8 17 17 18Q23 11 33 16L45 21Q37 22 33 27Q22 33 14 28Z'],
+    ['#c4d7c3','M12 24Q18 21 25 23Q20 24 15 25ZM26 19Q30 18 35 19L31 20Z']
+  ],
+  peak:[
+    ['#999d7b','M1 24L25 11L49 21L24 34Z'],['#9d9e8e','M4 24L17 8L27 25Z'],
+    ['#858777','M13 28L29 2L45 23L24 31Z'],['#bcbcaf','M13 28L29 2L25 17L24 31Z'],
+    ['#e8e3cf','M22 14L29 2L36 12L31 10L28 13L27 9Z']
+  ],
+  bridge:[
+    ['#759b9a','M1 24L25 12L48 21L24 34Z'],['#756750','M5 22L35 7L45 12V15L40 18V15Q36 14 34 20L29 23V21Q26 18 22 25L17 28V26Q13 24 10 30L5 27Z'],
+    ['#d9b88a','M4 22L34 6L46 11L15 28Z'],['#9c785c','M8 21L34 8L42 11L16 25Z']
+  ],
+  ruins:[
+    ['#a9a176','M1 24L25 11L49 21L24 34Z'],['#aa9579','M8 24V17L13 15V18L18 16V12L23 10V18L29 15V9L34 7V15L40 12V20L17 30Z'],
+    ['#d1bea0','M8 17L12 14L16 15L13 17ZM18 12L22 9L25 10L22 13ZM29 9L34 6L37 7L34 10Z']
+  ],
   airport:[
     ['#929e78','M1 23L29 8L49 18L20 33Z'],['#555e5c','M2 25L35 8L43 12L10 30Z'],
     ['#f1ddba','M6 25L10 23L11 24L7 26ZM14 21L18 19L19 20L15 22ZM23 17L27 15L28 16L24 18Z'],
@@ -104,12 +151,14 @@ export function drawCitySites(ctx,map,occupied){
   const ordered=sites.filter(p=>p.id===map.citySiteView).concat(sites.filter(p=>p.id!==map.citySiteView));
   ctx.save();ctx.font='600 12px Georgia,serif';ctx.textBaseline='middle';
   for(const place of ordered){
+    if(!map.flags.hubs&&['airport','port','harbor','wharf'].includes(place.kind)&&place.id!==map.citySiteView)continue;
     const {x,y}=map.screenGeo(place);
     if(x<0||x>map.w||y<0||y>map.h)continue;
     const selected=place.id===map.citySiteView,kind=siteKinds[place.kind];
     const illustrated=map.pinMode==='illustrated';
     const r=illustrated?(selected?33:map.citySiteView==='all'?21:24):selected?16:13;
-    const width=ctx.measureText(place.short).width+10;
+    const labelText=place.short.length>28?place.short.slice(0,26)+'…':place.short;
+    const width=ctx.measureText(labelText).width+10;
     const offsets=[[0,-r],[0,r+3],[-r*1.5,-r],[r*1.5,r],[0,-2.4*r],[-2*r,r],[2*r,-2*r]];
     let anchor;
     for(const [dx,dy] of offsets){
@@ -122,7 +171,7 @@ export function drawCitySites(ctx,map,occupied){
     ctx.strokeStyle='#544b38';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(cx,cy);ctx.stroke();
     ctx.fillStyle='#fff2bc';ctx.beginPath();ctx.arc(x,y,2.2,0,2*Math.PI);ctx.fill();ctx.stroke();
     if(selected){ctx.beginPath();ctx.ellipse(cx,cy+r*.35,r,r*.40,0,0,2*Math.PI);ctx.fillStyle='#f9da80';ctx.fill();ctx.stroke();}
-    if(illustrated)miniature(ctx,place.kind,cx,cy,2*r);
+    if(illustrated)miniature(ctx,kind.art||place.kind,cx,cy,2*r);
     else map.symbol(ctx,kind,cx,cy,2*r,place.kind==='airport'||place.kind==='rail'?'square':'round');
     hits.push({p:place,...box},{p:place,x:x-5,y:y-5,w:10,h:10});
     for(const left of [cx+r+2,cx-r-2-width]){
@@ -131,7 +180,7 @@ export function drawCitySites(ctx,map,occupied){
       occupied.add(label);ctx.fillStyle=selected?'#244249':'#f4e7cbee';
       ctx.strokeStyle=selected?'#efca7d':'#8c7754';ctx.lineWidth=1;
       ctx.beginPath();ctx.roundRect(left,cy-9,width,18,3);ctx.fill();ctx.stroke();
-      ctx.fillStyle=selected?'#ffe6a7':'#373c33';ctx.textAlign='left';ctx.fillText(place.short,left+5,cy);
+      ctx.fillStyle=selected?'#ffe6a7':'#373c33';ctx.textAlign='left';ctx.fillText(labelText,left+5,cy);
       hits.push({p:place,...label});break;
     }
   }

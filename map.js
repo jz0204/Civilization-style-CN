@@ -1,9 +1,9 @@
-import {drawCitySites} from './city-sites.js';
+import {drawCitySites,siteKinds} from './city-sites.js';
 import {asset, coords, displayName, layers, nearestCell, palette, priorities, tileRecord} from './atlas-data.js';
 
 import {themeById, classColor, prepareProfiles} from './themes.js';
 import {pinFor,drawSymbol,drawCity} from './pins.js';
-import {CityHexes,cityHexHit} from './city-hexes.js';
+import {CityHexes,cityHexHit,CityCoverTiles} from './city-hexes.js';
 import {drawCorridors,drawStations} from './rail.js';
 
 const TAU=Math.PI*2, SQ3=Math.sqrt(3);
@@ -99,8 +99,11 @@ export class AtlasMap {
       if(this.motion.matches){this.finishFlight();this.signal(null);this.clearThemeFade();}
     });
     this.citySites=data.citySites;
+    this.hubIndex=new PlaceIndex([...data.siteCatalog.values()].filter(p=>['airport','port','harbor','wharf'].includes(p.kind)).sort((a,b)=>Number(Boolean(b.large))-Number(Boolean(a.large))),this.project.bind(this));
+    this.coverTiles=new CityCoverTiles(data.nationalCover.tiles);
+
     this.citySiteView=null;this.cityCovers=new Map([['1796236',data.shanghaiCover]]);
-    this.cityHexes=new CityHexes(data.cityHexes,[...data.byKey.values(),...Array.from(this.citySites.values()).flat().filter(p=>p.kind!=='rail')],this.project.bind(this));this.cityHits=[];this.cityFocus=null;this.cityCell=0;
+    this.cityHexes=new CityHexes(data.cityHexes,[...data.byKey.values(),...Array.from(data.siteCatalog.values()).filter(p=>!p.corridor)],this.project.bind(this));this.cityHits=[];this.cityFocus=null;this.cityCell=0;
     this.homeCenter=this.project(106.7,35.7);this.center={...this.homeCenter};
     this.analysis=data.analysis ||= prepareProfiles(data.grid,data.places,data.profiles);
     const linework={...data.lines,railways:this.analysis.railways.map(points=>[0,"",points])};
@@ -373,6 +376,13 @@ export class AtlasMap {
         this.symbol(c,pinFor(this.cityFocus),point.x,point.y,Math.min(28,this.cityHexes.radius*s),'square');
       }
       const occupied=new OccupiedSpace(this.w);
+      // Keep the center of each inspectable hex accessible among nearby site labels.
+      if(!this.citySiteView){
+        for(const {x,y,radius} of this.cityHits){
+          const inset=Math.min(radius*.22,8);
+          occupied.add({x:x-inset,y:y-inset,w:inset*2,h:inset*2});
+        }
+      }
       drawCitySites(c,this,occupied);this.drawCityLabels(c,occupied);
     }else{this.drawGeoNames(c);this.drawFeatures(c);}
     if(this.flags.railways)drawStations(c,this);
@@ -519,6 +529,17 @@ export class AtlasMap {
         this.hits.push({p,x:xy.x-size-3,y:xy.y-size-3,w:size*2+6,h:size*2+6});
       }
     };
+    if(this.flags.hubs&&!this.railGuideOpen&&this.zoom>=1.35){
+      for(const p of this.hubIndex.query(low,high)){
+        if(this.zoom<2.15&&!p.large)continue;
+        const xy=this.screenGeo(p),size=p.large?19:16;
+        if(!inView(xy,size)||!this.includesPlace(p))continue;
+        const box={x:xy.x-size/2,y:xy.y-size/2,w:size,h:size};
+        if(occupied.overlaps(box,2))continue;
+        occupied.add(box);this.symbol(c,siteKinds[p.kind],xy.x,xy.y,size,p.kind==='airport'?'square':'round');
+        this.hits.push({p,...box});
+      }
+    }
     if(this.flags.mountains)drawResources(this.data.places.mountains,'mountains',1);
     if(this.flags.sites)drawResources(this.data.places.sites,'sites',this.zoom>2?1:6);
     if(this.flags.plants)drawResources(this.plantIndex.query(low,high),'plants',this.zoom>2?2:8);
@@ -591,10 +612,10 @@ export class AtlasMap {
     return this.w<=900?{l:26,r:this.w-30,t:70,b:this.h*.53}:
       {l:Math.min(255,this.w*.21),r:this.w-330,t:60,b:this.h-72};
   }
-  framePlaces(places,animate=true){
+  framePlaces(places,animate=true,minSpan=1,padding=0){
     const points=places.map(p=>this.project(p.lon,p.lat)),xx=points.map(p=>p.x),yy=points.map(p=>p.y);
     const left=Math.min(...xx),right=Math.max(...xx),top=Math.min(...yy),bottom=Math.max(...yy),a=this.railArea();
-    const zoom=clamp(Math.min((a.r-a.l)/Math.max(right-left,1),(a.b-a.t)/Math.max(bottom-top,1))/this.base,this.minZoom(),this.maxZoom());
+    const zoom=clamp(Math.min((a.r-a.l-padding)/Math.max(right-left,minSpan),(a.b-a.t-padding)/Math.max(bottom-top,minSpan))/this.base,this.minZoom(),this.maxZoom());
     const scale=zoom*this.base;
     this.moveCamera({x:(left+right)/2-(a.l+a.r-this.w)/(2*scale),y:(top+bottom)/2-(a.t+a.b-this.h)/(2*scale)},zoom,animate);
   }
@@ -637,10 +658,10 @@ export class AtlasMap {
     }
     return this.cityFocus?null:this.groundAt(x,y);
   }
-  get cityCover(){return this.cityCovers.get(this.cityFocus?.id);}
+  get cityCover(){return this.cityFocus?(this.cityCovers.get(this.cityFocus.id)||this.data.nationalCover):null;}
   frameCitySite(id,animate=true){
     const sites=this.citySites.get(this.cityFocus.id);
-    if(id==='all'){this.framePlaces([this.cityFocus,...sites],animate);return;}
+    if(id==='all'){this.framePlaces([this.cityFocus,...sites],animate,.18,42);return;}
     const site=sites.find(p=>p.id===id);if(!site)return;
     const point=this.project(site.lon,site.lat),a=this.railArea();
     const zoom=clamp((this.w<720?1250:2150)/this.base,this.minZoom(),this.maxZoom()),scale=this.base*zoom;
@@ -649,7 +670,7 @@ export class AtlasMap {
   focusCity(city,animate=true){
     this.cityFocus=city;
     const cover=this.cityCover;
-    if(cover&&!cover.bitmap&&!cover.loading){
+    if(cover?.image&&!cover.bitmap&&!cover.loading){
       cover.loading=loadImage(cover.image).then(img=>{cover.bitmap=img;this.request();}).catch(()=>{cover.loading=null;});
     }
     const cells=this.cityHexes.cells(city),radius=this.cityHexes.radius;

@@ -643,3 +643,8 @@ th,td{padding:10px 12px;border-bottom:1px solid #d5d5bf}th:first-child,td:first-
 .site-connection b{font:600 13px var(--serif);color:#f4dcab}.site-connection small{font-size:11px;color:#ddd8c7}
 .site-connection button{justify-self:start;padding:5px 0;color:#f7dfaa;font-size:12px;text-decoration:underline}
 .site-description>.site-back{margin-top:7px}
+
+.city-site-list h4{font:600 11px var(--sans);color:#d4c394;margin:7px 0 3px}
+.city-site-list strong{text-wrap:pretty;min-width:0}
+.city-site-list small{flex:none;text-align:right}
+.site-range{font-size:12px;margin:5px 0;color:#e1dac5}

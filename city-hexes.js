@@ -1,3 +1,4 @@
+import {readyAsset} from './atlas-data.js';
 // Pointy-top axial grid. The generator uses the same projection as the national map.
 const ROOT3=Math.sqrt(3);
 const stone=['#c4c695','#c3b079','#bd945e','#a9734e'];
@@ -43,6 +44,47 @@ function axialKey(x,y,radius){
   if(dq>dr&&dq>ds)q=-r-s;else if(dr>ds)r=-q-s;
   return q+','+r;
 }
+export class CityCoverTiles{
+  constructor(tiles){
+    this.available=new Set(tiles.map(([west,south])=>west+','+south));
+    this.cache=new Map();
+  }
+  hasImageAt(map,cell){
+    const {lon,lat}=map.inverse(cell.x,cell.y);
+    return Boolean(this.cache.get(3*Math.floor(lon/3)+','+3*Math.floor(lat/3))?.image);
+  }
+  image(key,map){
+    if(this.cache.has(key))return this.cache.get(key).image;
+    const entry={image:null};this.cache.set(key,entry);
+    const path='data/city-cover/'+key.replace(',','-')+'.png';
+    readyAsset(path).then(url=>new Promise((resolve,reject)=>{
+      const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;
+    })).then(img=>{entry.image=img;map.request();}).catch(()=>{this.cache.delete(key);});
+    return null;
+  }
+  draw(ctx,map){
+    const a=map.fromScreen(0,0),b=map.fromScreen(map.w,map.h);
+    const nw=map.inverse(a.x,a.y),se=map.inverse(b.x,b.y),visible=new Set();
+    // At national scale the normal atlas basemap remains cheaper and more legible.
+    if(se.lon-nw.lon>25)return;
+    ctx.save();
+    const origin=map.screen(0,0);ctx.translate(origin.x,origin.y);ctx.scale(map.scale,map.scale);
+    ctx.clip(map.focusPath,'evenodd');ctx.setTransform(map.dpr,0,0,map.dpr,0,0);
+    for(let west=Math.floor(nw.lon/3)*3;west<=se.lon;west+=3){
+      for(let south=Math.floor(se.lat/3)*3;south<=nw.lat;south+=3){
+        const key=west+','+south;if(!this.available.has(key))continue;
+        visible.add(key);const img=this.image(key,map);if(!img)continue;
+        const tl=map.screenGeo({lon:west,lat:south+3}),br=map.screenGeo({lon:west+3,lat:south});
+        ctx.drawImage(img,tl.x,tl.y,br.x-tl.x,br.y-tl.y);
+      }
+    }
+    ctx.restore();
+    for(const [key,entry] of this.cache){
+      if(this.cache.size<=20)break;
+      if(entry.image&&!visible.has(key))this.cache.delete(key);
+    }
+  }
+}
 export class CityHexes{
   constructor(dataset,places=[],project){
     this.radius=dataset.radius;
@@ -87,6 +129,7 @@ export class CityHexes{
     }
     ctx.fillStyle='#a5c3c1';ctx.fill(map.contextLakes,'evenodd');ctx.restore();
     const cover=map.cityCover;
+    if(!cover?.bitmap)map.coverTiles.draw(ctx,map);
     if(cover?.bitmap){
       const [west,south,east,north]=cover.bounds;
       const a=map.screenGeo({lon:west,lat:north}),b=map.screenGeo({lon:east,lat:south});
@@ -107,9 +150,17 @@ export class CityHexes{
       const {x,y}=locations[cell.index];
       if(x<-radius||y<-radius||x>map.w+radius||y>map.h+radius)continue;
       const band=cell.density==null?0:cell.density>=10000?3:cell.density>=3000?2:cell.density>=800?1:0;
-      const cover=!miniature&&map.cityCover?.bitmap&&map.cityCover.cells[cell.q+','+cell.r];
-      hexagon(ctx,x,y,radius);ctx.globalAlpha=cover?.samples?.[50] ? .14 : cover ? 0 : 1;
-      ctx.fillStyle=cell.density==null?'#b9b9a9':stone[band];ctx.fill();ctx.globalAlpha=1;
+      const cover=!miniature&&map.cityCover?.cells[cell.q+','+cell.r];
+      hexagon(ctx,x,y,radius);
+      ctx.fillStyle=cell.density==null?'#b9b9a9':stone[band];
+      if(cover){
+        if(map.cityCover.bitmap||map.coverTiles.hasImageAt(map,cell))ctx.globalAlpha=cover.samples[50] ? .14 : 0;
+        else{
+          const [dominant]=Object.entries(cover.samples).sort((a,b)=>b[1]-a[1])[0];
+          ctx.fillStyle=map.cityCover.classes[dominant][1];
+        }
+      }
+      ctx.fill();ctx.globalAlpha=1;
       ctx.strokeStyle=miniature?'#786343':'#736345';ctx.lineWidth=miniature?.55:1.15;ctx.stroke();
       if(!miniature&&radius>=11&&cell.density!=null&&band<=1&&(!cover||cover.buildings[0])){
         const width=radius*(band?1.42:1.06),height=width*map.art.town.height/map.art.town.width;

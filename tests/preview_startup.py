@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
@@ -258,6 +259,38 @@ def check_city_sites(browser, root, mobile):
     page.close()
 
 
+
+def check_national_city_sites(browser, root, mobile):
+    size = {'width': 390, 'height': 844} if mobile else {'width': 1440, 'height': 900}
+    page = browser.new_page(viewport=size, has_touch=mobile, is_mobile=mobile, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(root+'?place=cities:1815286&cityview=1')
+    expect(page.locator('#city-cell-cover')).to_contain_text('WorldCover 2021')
+    page.get_by_role('button', name='Explore city sites').click()
+    for airport in ('ctu','tfu'):
+        page.locator(f'.city-site-list [data-city-site="{airport}"]').click()
+        expect(page.locator('.site-description')).to_contain_text('from the Chengdu city point')
+        expect(page.locator('.site-description a').first).to_have_attribute('href', re.compile('ourairports.com'))
+        page.get_by_role('button', name='All city sites').click()
+    page.keyboard.press('/')
+    page.locator('#search-input').fill('HKG')
+    page.locator('#search-input').press('Enter')
+    expect(page.locator('.site-description h3')).to_have_text('Hong Kong International Airport')
+    expect(page.locator('#dossier h2')).to_contain_text('Hong Kong')
+    page.goto(root+'?place=cities:1814693&cityview=1')
+    expect(page.locator('#city-cell-number')).to_have_text('Hex 1 of 3')
+    expect(page.locator('#city-cell-cover')).to_contain_text('WorldCover 2021')
+    page.get_by_role('button', name='Explore city sites').click()
+    expect(page.locator('.site-range')).to_have_text('No cataloged sites within 25 km.')
+    expect(page.locator('.city-site-list h4')).to_have_text('Farther from Cuijiaji')
+    page.locator('.city-site-list button').first.click()
+    expect(page.locator('.site-description')).to_contain_text('31 km from the Cuijiaji city point')
+    expect(page.locator('.site-description a').first).to_have_attribute('href', re.compile('geonames.org'))
+    assert not errors,errors
+    page.close()
+
+
 def check_streaming(browser, root):
     page = browser.new_page()
     html = page.request.get(root).body()
@@ -317,7 +350,8 @@ if __name__ == '__main__':
         for mobile in (False, True):
             check_city_picking(browser, root_url, mobile)
             check_city_sites(browser, root_url, mobile)
+            check_national_city_sites(browser, root_url, mobile)
         if args.portable:
             check(browser, root_url, args.portable)
         browser.close()
-    print('Embedded map, rail transfers and playback, city footprints, mouse and touch picking, landmark navigation, reduced motion, and script-free terrain passed.')
+    print('Embedded map, rail transfers and playback, nationwide city footprints and site directories, mouse and touch picking, landmark navigation, reduced motion, and script-free terrain passed.')

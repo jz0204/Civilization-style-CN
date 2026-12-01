@@ -85,7 +85,7 @@ function renderCitySites(){
   panel.hidden=!id;
   $atlas('#dossier .dossier-body').hidden=Boolean(id);
   if(!id)return;
-  panel.innerHTML=siteDirectory(map.citySites.get(map.cityFocus.id),id)+
+  panel.innerHTML=siteDirectory(map.citySites.get(map.cityFocus.id),id,map.cityFocus,data.localKm)+
     '<button type="button" class="site-return" data-city-site="">Return to city hexes</button>';
   panel.onclick=event=>{
     const station=event.target.closest('[data-rail-hub]');
@@ -127,7 +127,7 @@ function inspectCityHex(index,update=true){
     }
   }
   const places=$atlas('#city-cell-places');
-  const records=map.cityHexes.places(cell).filter(p=>p.key!==map.cityFocus.key&&(p.type!=='citysite'||p.cityId===map.cityFocus.id));
+  const records=map.cityHexes.places(cell).filter(p=>p.key!==map.cityFocus.key&&(p.type!=='citysite'||map.citySites.get(map.cityFocus.id)?.includes(p)));
   places.hidden=!records.length;
   places.replaceChildren(...records.map(p=>{
     const button=document.createElement('button');
@@ -247,22 +247,17 @@ function syncLayers(){
   for(const button of atlasView.querySelectorAll('[data-layer]')){
     const key=button.dataset.layer,usesPopulationGrid=key==='grid'&&map.lens==='density';
     button.disabled=usesPopulationGrid;
-    button.title=usesPopulationGrid?'Population density uses the 0.05° WorldPop grid':'';
+    button.title=usesPopulationGrid?'Population density uses the 0.05° WorldPop grid':key==='hubs'?'Show airports, ports and harbors in regional and city views':'';
     button.setAttribute('aria-checked',String(!usesPopulationGrid&&map.flags[key]));
   }
 }
 function renderLegend(){
   if(map?.cityFocus){
-    if(map.cityCover){
-      $atlas('#legend-title').textContent='Land cover';
-      $atlas('#legend-swatches').innerHTML=[50,80,10,40,30,90,60,20].map(code=>{
-        const [label,color]=map.cityCover.classes[code];return '<span><i style="background:'+color+'"></i>'+label+'</span>';
-      }).join('');
-      const note=$atlas('#legend-note');note.hidden=false;note.title='ESA WorldCover, modal land class per map pixel';note.textContent='ESA WorldCover · 2021';return;
-    }
-    $atlas('#legend-title').textContent='City density';
-    $atlas('#legend-swatches').innerHTML=['Under 800','800–2,999','3,000–9,999','10,000+','No sample'].map((v,i)=>`<span><i style="background:${['#c4c695','#c3b079','#bd945e','#a9734e','#b9b9a9'][i]}"></i>${v}</span>`).join('');
-    const note=$atlas('#legend-note');note.hidden=false;note.title='Density sampled at the center of each modeled city hex';note.textContent='People/km² · WorldPop 2020';return;
+    $atlas('#legend-title').textContent='Land cover';
+    $atlas('#legend-swatches').innerHTML=[50,80,10,40,30,90,60,20,70,95,100].map(code=>{
+      const [label,color]=map.cityCover.classes[code];return '<span><i style="background:'+color+'"></i>'+label+'</span>';
+    }).join('');
+    const note=$atlas('#legend-note');note.hidden=false;note.title=map.cityCover.image?'ESA WorldCover, modal land class per map pixel':'ESA WorldCover, approximately 600 m north–south per overview pixel';note.textContent='ESA WorldCover · 2021';return;
   }
   const selected=themeById.get(map?.lens||'terrain');
   const values=selected.id==='terrain'?[1,2,5,4,3,0].map(i=>[palette[i],terrains[i]]):themeLegend(selected);
@@ -337,7 +332,7 @@ function makeAtlas(){
   if(window.innerWidth<720)$atlas('#legend-toggle').click();
   $atlas('.city-return').onclick=returnToAtlas;
   function inspect(p){
-    if(p.type==='citysite'){setCitySiteView(p.id);return;}
+    if(p.type==='citysite'){if(map.cityFocus&&map.citySites.get(map.cityFocus.id).includes(p))setCitySiteView(p.id);else locateRecord(p);return;}
     if(p.type==='cityhex'){if(map.citySiteView)setCitySiteView(null,{frame:false});inspectCityHex(p.index);return;}
     if(p.type==='cities'){locateRecord(p);return;}
     if(p.type==='stations'){railGuide.showStation(p,{fit:false});return;}
@@ -496,8 +491,8 @@ function makeGazetteer(params){
   document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;offset=0;refresh(true);});$('#filter-input').oninput=()=>{offset=0;refresh(true);};refresh();
 }
 const citations=[
- ['city-sites','Shanghai city sites','Shanghai airports, port and civic places','Airport coordinates and IATA identifiers come from OurAirports. Other civic places use Wikidata geographic coordinates. Railway stations use the atlas corridor records. Each site links to its individual source. The directory includes facilities serving Shanghai beyond its modeled urban footprint.','OurAirports · public domain. Wikidata · CC0.','https://ourairports.com/data/'],
- ['city-cover','Shanghai land cover','ESA WorldCover 2021 v200','The Shanghai city view groups land cover into approximately 160–185 m display pixels using the most frequent native 10 m class. Hex percentages count classified display pixels. Building illustrations use population density and sampled built-up ground. Site symbols mark point locations.','ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) · CC BY 4.0','https://doi.org/10.5281/zenodo.7254221'],
+ ['city-sites','City sites across the atlas','Airports, stations, cultural and natural places','OurAirports supplies scheduled-service airports and their IATA codes. GeoNames supplies named stations, bridges, reservoirs, temples and other places. World Heritage points come from UNESCO. City directories show straight-line distance from the settlement point and distinguish sites within 25 km from farther ones. Each record links to its source. The Shanghai directory also includes individually sourced places and airport transfer details.','OurAirports · public domain. GeoNames · CC BY 4.0. Wikidata · CC0. UNESCO World Heritage Centre.','https://ourairports.com/data/'],
+ ['city-cover','City land cover','ESA WorldCover 2021 v200','Every modeled city hex reports the land classes found in its sampled pixels. The national city view uses the source raster overview at about 600 m per pixel north to south. Shanghai uses a finer rendering of about 160–185 m. Building illustrations use the built-up class and WorldPop population density.','ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) · CC BY 4.0','https://doi.org/10.5281/zenodo.7254221'],
  ['corridors','Passenger rail','Corridors and transfer stations','Nine selected passenger corridors follow published station sequences. Colored links are schematic. The thin dashed lines show generalized mapped tracks from Natural Earth. Two corridors connect in this guide only when they share the same station. The Hong Kong section uses West Kowloon as its terminal.','Each line has a source below. Station coordinates use Wikidata P625 (CC0). The connection finder minimizes transfers and then selected stops. Line lengths in the railway theme come from mapped track geometry.','https://www.highspeed.mtr.com.hk/en/trip-planner/route.html'],
  ['mountains','Sacred geography','Five Great Mountains · 五岳','Five directional mountains form a historic group. The two mountains named Heng are in different provinces. Map coordinates mark each mountain massif. Summit elevations come from the linked mountain descriptions.','Wikidata coordinates (CC0) and geographic references below','https://en.wikipedia.org/wiki/Sacred_Mountains_of_China'],
  ['focus','Map extent','Natural Earth administrative countries','The board uses Natural Earth 1:10 million outlines and a detailed Hong Kong shoreline. Border hex statistics use the full cell. Contains data from the iB5000 Digital Topographic Map, Lands Department, Government of the Hong Kong SAR, obtained from the CSDI Portal. Modified by aknopla and generalized for this atlas. The Government and relevant organisations retain intellectual property rights in the source data.','Natural Earth (public domain) · Hong Kong land (CSDI Portal terms)','https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/'],

@@ -52,7 +52,7 @@ async function compile({files,version}){
   });
   const runtime=bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
   const media=Object.fromEntries(Object.entries(assets).filter(([file])=>file!==overview&&file!==seal&&!file.endsWith('.woff2')));
-  const deferred=['assets/beijing.webp','assets/chengdu.webp','assets/lhasa.webp','assets/shanghai.webp','data/population-detail.png'];
+  const deferred=['assets/beijing.webp','assets/chengdu.webp','assets/lhasa.webp','assets/shanghai.webp','data/population-detail.png',...Object.keys(media).filter(file=>file.startsWith('data/city-cover/'))];
   const extra={};
   for(const file of deferred){extra[file]=media[file];delete media[file];}
   const resources=JSON.stringify({data,assets:media,cssImages,deferred}).replace(/</g,'\\u003c');

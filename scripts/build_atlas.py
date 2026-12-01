@@ -235,12 +235,12 @@ def records(cache):
     cities=[]
     with zipfile.ZipFile(cache/'cities') as archive:
         for row in csv.reader(io.TextIOWrapper(archive.open('cities15000.txt'),encoding='utf-8'),delimiter='\t',quoting=csv.QUOTE_NONE):
-            if row[8]!='CN':continue
+            if row[8] not in ('CN','HK','MO'):continue
             name=row[1]
             if row[0]=='1529102':name='Ürümqi'
             aliases=row[3].split(',')
             zh=ZH.get(name) or next((s for s in aliases if re.fullmatch('[\u3400-\u9fff]{2,8}',s)),'')
-            cities.append(dict(id=row[0],name=name,zh=zh,lon=float(row[5]),lat=float(row[4]),province=PROVINCES.get(row[10],''),pop=int(row[14] or 0),elevation=int(row[16]) if row[16] and int(row[16])!=-9999 else None,kind=row[7]))
+            cities.append(dict(id=row[0],name=name,zh=zh,lon=float(row[5]),lat=float(row[4]),province={'HK':'Hong Kong','MO':'Macao'}.get(row[8],PROVINCES.get(row[10],'')),pop=int(row[14] or 0),elevation=int(row[16]) if row[16] and int(row[16])!=-9999 else None,kind=row[7]))
     sites=[]
     for row in ET.parse(cache/'whc').getroot():
         if 'cn' not in (row.findtext('iso_code') or '').split(','):continue

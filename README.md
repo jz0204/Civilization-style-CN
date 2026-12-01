@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-Open `http://localhost:3000/`. The `/gazetteer/` route lists 2,123 settlements, 61 World Heritage properties, 4,235 power stations, 59 passenger rail stations, and the Five Great Mountains. The `/sources/` route gives definitions, source dates, credits, and links.
+Open `http://localhost:3000/`. The `/gazetteer/` route lists 2,270 settlements, 61 World Heritage properties, 4,235 power stations, 59 passenger rail stations, and the Five Great Mountains. The `/sources/` route gives definitions, source dates, credits, and links.
 
 The three sections share the same running map. Returning from the Gazetteer or Sources restores your zoom, selected place, open railway route, and layer switches. Gazetteer searches and result pages have their own links. For example, `/gazetteer/?category=stations&q=Beijing` opens the stations matching Beijing.
 
@@ -40,11 +40,13 @@ With Python Playwright, Chromium, and the server running, `python3 tests/preview
 
 WorldClim values are averages for 1970–2000. Estimates for crops and gridded population describe 2020. WRI lists historical installed capacity. “No record” identifies missing source coverage. A reported zero remains a numeric observation.
 
-## Shanghai city sites and land cover
+## City sites and land cover
 
-Open Shanghai and select **Explore city sites** to frame ten places serving the city, including Pudong and Hongqiao airports, Yangshan Deep-Water Port, rail stations, parks, a museum, a university and Lujiazui. Choose a marker or directory entry to fly to its geographic coordinates. Airport codes also work in Search. Individual sites can be bookmarked, for example `/?place=cities:1796236&cityview=1&site=pvg`. The hand-drawn miniatures are schematic. Yangshan is offshore in Zhejiang and remains at its real location.
+Open any settlement and choose **Explore city sites**. Each directory gives the distance from the GeoNames city point to each site, and selecting an entry takes you to its recorded coordinates. Across 2,270 settlement records, 1,881 have a cataloged site within 25 km. The other 389 show the nearest recorded regional sites and their distances. Overlapping cities and districts can share sites. The 4,345 distinct records include 264 scheduled-service airports, railway stations, ports, bridges, temples, universities, reservoirs and mountains. Source catalogs and site selection vary in detail by region. [GeoNames](https://download.geonames.org/export/dump/) · [OurAirports](https://ourairports.com/data/) · [UNESCO World Heritage Centre](https://whc.unesco.org/en/list/)
 
-Shanghai’s ground colors and hex composition use ESA WorldCover 2021 v200. Each display pixel represents the most frequent class among 20 × 20 native pixels. Hex percentages are shares of classified display pixels whose centers fall inside the hex. Building illustrations use actual built-up samples and the separate WorldPop density estimate. To rebuild, run `/usr/bin/python3 scripts/build_shanghai_cover.py /path/to/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif`. Other city views continue to show their population-density footprints. [WorldCover dataset](https://doi.org/10.5281/zenodo.7254221) · [Source tile](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif) · [Airport data](https://ourairports.com/data/)
+Search an airport by its IATA code, for example **TFU** for Chengdu Tianfu or **LXA** for Lhasa Gonggar. The **Airports & ports** layer shows transport symbols as you zoom into the national map. In city views, you can share individual facilities such as `/?place=cities:1816670&cityview=1&site=pkx`. Shanghai retains ten curated sites, including its two airports with transfer information and the offshore Yangshan port. Railway stations on the nine mapped passenger corridors link to the rail explorer.
+
+Every city hex reports the shares of ESA WorldCover classes in its samples. The national city view uses the 562-pixel overview supplied with each 3° source tile, approximately 600 m per pixel north to south. Shanghai uses a finer raster with the most frequent class from groups of 20 × 20 native 10 m pixels. Building illustrations use the built-up class at their anchor points and the local WorldPop density sample. [WorldCover dataset and license](https://doi.org/10.5281/zenodo.7254221)
 
 ## Landmarks and passenger rail
 
@@ -64,7 +66,9 @@ The browser reads the processed assets in `data/`. To rebuild them, use Python 3
 
 1. Run `/usr/bin/python3 scripts/build_atlas.py /path/to/cache`. It caches source catalogues, vector archives, ESA WorldCover overviews, and Mapzen Terrain Tiles. Rebuilds reuse existing inputs.
 2. Save the five thematic inputs below under the indicated filenames in the same cache directory. Keep the source archives zipped.
-3. Run `/usr/bin/python3 scripts/build_themes.py /path/to/cache`, then run `/usr/bin/python3 scripts/build_city_hexes.py` to regenerate city footprints from the bundled sources. Rebuild the site or the portable edition.
+3. Run `/usr/bin/python3 scripts/build_themes.py /path/to/cache`, then run `/usr/bin/python3 scripts/build_city_hexes.py` to regenerate city footprints from the bundled sources.
+4. Run `/usr/bin/python3 scripts/build_national_cover.py /path/to/worldcover-cache` to download the WorldCover overviews, produce masked image tiles and sample the city hexes. To rebuild the finer Shanghai layer, run `/usr/bin/python3 scripts/build_shanghai_cover.py /path/to/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif`. [Shanghai source tile](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif)
+5. Download the OurAirports `airports.csv` and GeoNames `CN.zip`, `HK.zip` and `MO.zip`. Run `/usr/bin/python3 scripts/build_national_sites.py airports.csv CN.zip HK.zip MO.zip` with paths to those files. Rebuild the site or portable edition. [Airport coordinates](https://ourairports.com/data/) · [GeoNames country files](https://download.geonames.org/export/dump/)
 
 | Cache filename | Input |
 | --- | --- |
@@ -80,7 +84,7 @@ The pipeline reads raster strips and sums crop and population counts into the he
 
 ## Rendering performance
 
-The first part of the HTML response contains the interactive terrain map. Four city illustrations and the fine population raster arrive later in the same response. The map sizes its terrain bitmap to the displayed scale and reuses geographic and label indexes while panning. The 28 landmark illustrations share one sprite sheet. The Node server negotiates Brotli or gzip compression and revalidates cached responses with ETags.
+The first part of the HTML response contains the interactive terrain map. Four city illustrations, the local land-cover tiles, and the fine population raster arrive later in the same response. The map sizes its terrain bitmap to the displayed scale and reuses geographic and label indexes while panning. The 28 landmark illustrations share one sprite sheet. The Node server negotiates Brotli or gzip compression and revalidates cached responses with ETags.
 
 With a running server, Python Playwright, and Chromium installed, run the fixed pan benchmark below. It measures JavaScript draw-call time for 60 samples after five warm-up frames at 1280 × 720, DPR 1, and 2.2× zoom in the power theme. GPU presentation and network loading are outside that timing.
 

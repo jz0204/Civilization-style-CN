@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import test from 'node:test';
 import {CityHexes,cityHexHit} from '../city-hexes.js';
+
+import {siteKinds} from '../city-sites.js';
 
 const data=name=>JSON.parse(readFileSync(new URL('../data/'+name+'.json',import.meta.url),'utf8'));
 const dataset=data('city-hexes');
@@ -68,5 +70,46 @@ test('Shanghai land cover and sites use the same coordinate system as the city g
     assert.ok(site.lon>=cover.bounds[0]&&site.lon<=cover.bounds[2]);
     assert.ok(site.lat>=cover.bounds[1]&&site.lat<=cover.bounds[3]);
     assert.ok(new URL(site.source).protocol==='https:');
+  }
+});
+
+test('all settlement hexes have measured national land-cover samples and mapped tiles',()=>{
+  const cover=data('national-land-cover');
+  const keys=new Set(Object.values(dataset.cities).flat().map(([q,r])=>q+','+r));
+  assert.equal(Object.keys(cover.cells).length,keys.size);
+  for(const key of keys){
+    const cell=cover.cells[key];
+    assert.ok(cell,key);
+    assert.ok(Object.keys(cell.samples).length>0,key);
+    assert.ok(Object.entries(cell.samples).every(([code,n])=>cover.classes[code]&&Number.isInteger(n)&&n>0),key);
+    assert.equal(cell.buildings.length,5);
+    assert.ok(cell.buildings.every(flag=>flag===0||flag===1),key);
+  }
+  const tileKeys=new Set(cover.tiles.map(([west,south])=>west+'-'+south));
+  for(const tile of tileKeys)assert.ok(existsSync(new URL('../data/city-cover/'+tile+'.png',import.meta.url)),tile);
+  for(const city of cities)assert.ok(tileKeys.has((Math.floor(city.lon/3)*3)+'-'+(Math.floor(city.lat/3)*3)),city.name);
+});
+
+test('every city directory resolves to sourced features and airports retain their named cities',()=>{
+  const national=data('national-city-sites'),sites=new Map(national.sites.map(site=>[site.id,site]));
+  assert.equal(sites.size,national.sites.length);
+  assert.deepEqual(Object.keys(national.cities).sort(),cities.map(p=>p.id).sort());
+  for(const ids of Object.values(national.cities)){
+    assert.ok(ids.length);
+    assert.equal(new Set(ids).size,ids.length);
+    for(const id of ids)assert.ok(sites.has(id),id);
+  }
+  const stops=new Set(data('journeys').stations.map(stop=>stop.id));
+  for(const site of sites.values()){
+    assert.ok(national.cities[site.cityId]?.includes(site.id),site.id);
+    assert.ok(siteKinds[site.kind]&&site.name,site.id);
+    assert.equal(new URL(site.source).protocol,'https:');
+    assert.ok(Number.isFinite(site.lat)&&Number.isFinite(site.lon),site.id);
+    if(site.corridor)assert.ok(stops.has(site.id),site.id);
+  }
+  const owners={hkg:'Hong Kong',mfm:'Macau',pek:'Beijing',pkx:'Beijing',ctu:'Chengdu',tfu:'Chengdu',lxa:'Lhasa',sha:'Shanghai',pvg:'Shanghai'};
+  for(const [airport,name] of Object.entries(owners)){
+    const city=cities.find(p=>p.name===name);
+    assert.equal(sites.get(airport)?.cityId,city.id,airport);
   }
 });
