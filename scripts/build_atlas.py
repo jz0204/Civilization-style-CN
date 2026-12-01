@@ -134,7 +134,7 @@ def make_terrain(cache):
     sea=sea*(1-shallow)+np.array([169,194,174])*shallow
     sea+=((cloud*.52+rng.normal(0,2.3,(H,W)))-3.3*np.maximum(0,np.cos(sea_dist*1.2))**12*np.exp(-sea_dist/60))[:,:,None]
     cols=np.where(land[:,:,None],cols,sea)
-    Image.fromarray(np.clip(cols,0,255).astype('uint8')).save(OUT/'landscape.webp', quality=90, method=6)
+    Image.fromarray(np.clip(cols,0,255).astype('uint8')).save(OUT/'landscape.webp', quality=80, method=6)
     # Pointy hexagons in a standard-parallel equirectangular projection.
     dx=math.sqrt(3)*RADIUS
     ncol=math.ceil((EAST-WEST)*ASPECT/dx)+1

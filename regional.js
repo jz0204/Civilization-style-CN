@@ -1,4 +1,4 @@
-import {asset, escapeHTML as esc, displayName, candidates, href} from './atlas-data.js';
+import {escapeHTML as esc, displayName, candidates, href} from './atlas-data.js';
 import {themes,themeById,valueText} from './themes.js';
 import {icon} from './icons.js';
 
@@ -11,7 +11,7 @@ const localArt={
 };
 export function cityIllustration(p){
   const art=p.type==='cities'&&localArt[p.id];
-  return art?`<div class="card-art city-illustration" style="background-image:url('${asset('assets/'+art[0]+'.webp')}')" role="img" aria-label="Atlas illustration of ${esc(art[1])}"></div>`:'';
+  return art?`<div class="card-art city-illustration" data-art="${art[0]}" role="img" aria-label="Atlas illustration of ${esc(art[1])}"></div>`:'';
 }
 export function themeOptions(){
   const groups=Map.groupBy?Map.groupBy(themes,t=>t.group):themes.reduce((m,t)=>m.set(t.group,[...(m.get(t.group)||[]),t]),new Map());

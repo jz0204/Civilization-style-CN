@@ -1,4 +1,4 @@
-import {asset,displayName,escapeHTML as esc} from './atlas-data.js';
+import {displayName,escapeHTML as esc} from './atlas-data.js';
 import {icon} from './icons.js';
 
 const landmarkPins={
@@ -57,7 +57,12 @@ const segments={
  train:'M6 15V6Q12 3 18 6V15Q12 19 6 15ZM7 11H17M8 20L10 17M16 20L14 17M10 14H10.2M14 14H14.2'
 };
 const cachedPaths=new Map();
+const placePins=new WeakMap();
 export function pinFor(p){
+  if(!placePins.has(p))placePins.set(p,describePin(p));
+  return placePins.get(p);
+}
+function describePin(p){
   if(p.type==='cities'){
     const special=landmarkPins[p.id],region=regions[regionOf.get(p.province)??1];
     return special?{sprite:special[0],label:special[1],glyph:special[2],color:'#874c34',landmark:true}:
@@ -94,7 +99,7 @@ export function openPinKey(data,locate){
   function render(){
     const header=`<div class="modal-top"><h2>Map pin key</h2><button class="icon-button close-modal" aria-label="Close pin key">${icon('x')}</button></div><div class="pin-key-tabs" role="group" aria-label="Pin collections">${[['landmarks','City landmarks'],['symbols','Map symbols']].map(([id,name])=>`<button data-view="${id}" aria-pressed="${view===id}">${name}</button>`).join('')}</div>`;
     if(view==='landmarks'){
-      modal.innerHTML=header+`<div class="landmark-gallery">${cities.map(({p,pin})=>`<button data-city="${p.key}" aria-label="Locate ${esc(p.name)}, ${esc(pin.label)}"><i aria-hidden="true" style="background-image:url('${asset('assets/cities.webp')}');background-position:${pin.sprite%4*100/3}% ${Math.floor(pin.sprite/4)*100/7}%"></i><strong>${esc(displayName(p))}</strong><span>${esc(pin.label)}</span></button>`).join('')}</div>`;
+      modal.innerHTML=header+`<div class="landmark-gallery">${cities.map(({p,pin})=>`<button data-city="${p.key}" aria-label="Locate ${esc(p.name)}, ${esc(pin.label)}"><i aria-hidden="true" style="background-position:${pin.sprite%4*100/3}% ${Math.floor(pin.sprite/4)*100/7}%"></i><strong>${esc(displayName(p))}</strong><span>${esc(pin.label)}</span></button>`).join('')}</div>`;
     }else{
       const groups=[
         ['Heritage',[['Cultural','sites'],['Natural','sites'],['Mixed','sites']].map(([category,type])=>({type,category}))],
@@ -110,4 +115,3 @@ export function openPinKey(data,locate){
   }
   render();modal.showModal();
 }
-

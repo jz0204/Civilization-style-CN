@@ -3,23 +3,69 @@ const embedded=payload?JSON.parse(payload.textContent):null;
 payload?.remove();
 const inlineDocument=Boolean(embedded&&['about:','blob:','data:'].includes(location.protocol));
 export const portable=Boolean(payload?.hasAttribute('data-portable')||inlineDocument);
-if(embedded)for(const [name,path] of Object.entries(embedded.cssImages)){
-  if(embedded.assets[path])document.documentElement.style.setProperty(name,'url("'+embedded.assets[path]+'")');
+function installBackgrounds(assets){
+  for(const [name,path] of Object.entries(embedded.cssImages)){
+    if(assets[path])document.documentElement.style.setProperty(name,'url("'+assets[path]+'")');
+  }
 }
-const webRoot=()=>new URL(document.body.dataset.page==='atlas'?'./':'../',location.href);
-export const asset=path=>embedded?.assets[path]??new URL(path,webRoot()).href;
+if(embedded)installBackgrounds(embedded.assets);
+const deferred=new Set(embedded?.deferred);
+const mediaReady=deferred.size?new Promise(resolve=>{
+  function readMedia(){
+    const node=document.getElementById('atlas-extra-media');
+    if(!node){resolve();return;}
+    try{
+      const media=JSON.parse(node.textContent);
+      Object.assign(embedded.assets,media);installBackgrounds(media);
+    }catch(error){console.error('Could not read the remaining atlas media.',error);}
+    finally{node.remove();resolve();}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',readMedia,{once:true});
+  else readMedia();
+}):null;
+const entryPage=globalThis.document?.body.dataset.page||'atlas';
+const webRoot=globalThis.document&&!portable?new URL(entryPage==='atlas'?'./':'../',location.href):null;
+export const asset=path=>embedded?.assets[path]??new URL(path,webRoot).href;
+export async function readyAsset(path){
+  if(deferred.has(path)){
+    await mediaReady;
+    if(!embedded.assets[path])throw Error('Missing atlas media '+path);
+  }
+  return asset(path);
+}
 export function href(page='',query=''){
-  if(!portable)return new URL((page?page+'/':'./')+query,webRoot()).href;
+  if(!portable)return new URL((page?page+'/':'./')+query,webRoot).href;
   const hash='#/'+(page||'atlas')+query;
   return inlineDocument?new URL(hash,location.href).href:hash;
 }
-export const routeParams=()=>new URLSearchParams(portable?(location.hash.split('?')[1]||'').split('#')[0]:location.search);
-export const sourceFragment=()=>portable?location.hash.split('#')[2]||'':location.hash.slice(1);
-export function setMapParam(key,value){
-  const params=routeParams();
-  if(value==null)params.delete(key);else params.set(key,value);
-  history.replaceState(null,'',href('',params.size?'?'+params:''));
+export const viewAddresses=new Map();
+export function viewRoute(address=location.href){
+  const url=new URL(address,location.href);
+  if(portable){
+    if(url.href.split('#')[0]!==location.href.split('#')[0])return null;
+    if(!url.hash)return {page:entryPage,params:new URLSearchParams(),fragment:'',address:url.href};
+    const match=/^#\/(atlas|gazetteer|sources)(?:\?([^#]*))?(?:#(.*))?$/.exec(url.hash);
+    return match?{page:match[1],params:new URLSearchParams(match[2]),fragment:match[3]||'',address:url.href}:null;
+  }
+  if(url.origin!==webRoot.origin||!url.pathname.startsWith(webRoot.pathname))return null;
+  const section=url.pathname.slice(webRoot.pathname.length).replace(/(?:^|\/)index\.html$/,'').replace(/\/$/,'');
+  if(!['','gazetteer','sources'].includes(section))return null;
+  return {page:section||'atlas',params:url.searchParams,fragment:url.hash.slice(1),address:url.href};
 }
+export const routeParams=()=>viewRoute()?.params??new URLSearchParams();
+export const sourceFragment=()=>viewRoute()?.fragment??'';
+export function replaceViewParams(page,changes){
+  const route=viewRoute();
+  if(route?.page!==page)return;
+  for(const [key,value] of Object.entries(changes)){
+    if(value==null)route.params.delete(key);else route.params.set(key,value);
+  }
+  const search=route.params.toString(),fragment=route.fragment?'#'+route.fragment:'';
+  const next=new URL(href(page==='atlas'?'':page,(search?'?'+search:'')+fragment),location.href).href;
+  if(next!==location.href)history.replaceState(history.state,'',next);
+  viewAddresses.set(page,location.href);
+}
+export const setMapParam=(key,value)=>replaceViewParams('atlas',{[key]:value});
 export const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const number = n => Number(n).toLocaleString('en-US');
 export const compact = n => n>=1000000 ? (n/1000000).toFixed(2).replace(/\.?0+$/,'')+'M' : n>=1000 ? (n/1000).toFixed(1).replace(/\.0$/,'')+'k' : String(n);

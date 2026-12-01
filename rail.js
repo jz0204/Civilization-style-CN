@@ -1,4 +1,4 @@
-import {displayName, escapeHTML as esc, setMapParam} from './atlas-data.js';
+import {displayName, escapeHTML as esc, replaceViewParams, setMapParam} from './atlas-data.js';
 import {icon} from './icons.js';
 
 export function railStationsFor(data,p){
@@ -146,10 +146,10 @@ export class RailGuide{
       const planned=this.map.travelLegs?.flatMap(leg=>leg.stops.map(id=>this.data.byKey.get('stations:'+id)));
       this.map.framePlaces(route?.stations||(planned?.length?planned:this.data.places.stations));
     }
-    if(update){
-      setMapParam('rail',this.planning?'planner':route?.id||'network');setMapParam('stop',stopId&&station?.id===stopId?stopId:null);
-      setMapParam('from',this.planning?this.from:null);setMapParam('to',this.planning?this.to:null);
-    }
+    if(update)replaceViewParams('atlas',{
+      rail:this.planning?'planner':route?.id||'network',stop:stopId&&station?.id===stopId?stopId:null,
+      from:this.planning?this.from:null,to:this.planning?this.to:null
+    });
     this.render();this.map.request();
   }
   showStation(p,options){
@@ -164,7 +164,7 @@ export class RailGuide{
   }
   close(update=true){
     this.node.hidden=true;this.map.travelLegs=null;this.map.railGuideOpen=false;this.map.railRoute=null;this.map.railStation=null;
-    if(update)for(const key of ['rail','stop','from','to'])setMapParam(key,null);
+    if(update)replaceViewParams('atlas',{rail:null,stop:null,from:null,to:null});
     this.visibility(false);this.map.request();
   }
   render(){

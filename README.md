@@ -13,6 +13,10 @@ npm start
 
 Open `http://localhost:3000/`. The `/gazetteer/` route lists 2,123 settlements, 61 World Heritage properties, 4,235 power stations, 59 passenger rail stations, and the Five Great Mountains. The `/sources/` route gives definitions, source dates, credits, and links.
 
+The three sections share the same running map. Returning from the Gazetteer or Sources restores your zoom, selected place, open railway route, and layer switches. Gazetteer searches and result pages have their own links. For example, `/gazetteer/?category=stations&q=Beijing` opens the stations matching Beijing.
+
+Choose **Share map view** below the zoom controls to copy the current center, zoom, active layers, pin style, selection, and railway itinerary. The offline edition provides a bookmark you can append to a copy of the HTML file.
+
 ```sh
 npm run build
 npm run portable
@@ -20,7 +24,7 @@ npm run portable
 
 The static site is written to `dist/`. The second command writes `dist/Shanhe-Atlas.html`. Download and open that single file in a modern browser to use the map offline. To choose a different output path, run `npm run portable -- /path/to/atlas.html`. A rendered terrain map is included in the initial page for readers with scripting disabled.
 
-With Python Playwright, Chromium, and the server running, `python3 tests/preview_startup.py --portable dist/Shanhe-Atlas.html` checks both editions inside a sandboxed frame with every additional asset request blocked.
+With Python Playwright, Chromium, and the server running, `python3 tests/preview_startup.py --portable dist/Shanhe-Atlas.html` checks both editions inside a sandboxed frame with every additional asset request blocked. It also pauses the HTML response after the map code, exercises the map, and then releases the optional media used by the population layer.
 
 ## Geographic scales
 
@@ -67,10 +71,23 @@ The pipeline reads raster strips and sums crop and population counts into the he
 
 ## Rendering performance
 
-The map composites the active theme into a cached bitmap. Spatial indexes limit the points considered during a pan. The fine population layer decodes when opened or compared. The Node server negotiates Brotli for text and JSON and revalidates cached responses with ETags.
+The first part of the HTML response contains the interactive terrain map. Four city illustrations and the fine population raster arrive later in the same response. The map sizes its terrain bitmap to the displayed scale and reuses geographic and label indexes while panning. The 28 landmark illustrations share one sprite sheet. The Node server negotiates Brotli or gzip compression and revalidates cached responses with ETags.
 
 With a running server, Python Playwright, and Chromium installed, run the fixed pan benchmark below. It measures JavaScript draw-call time for 60 samples after five warm-up frames at 1280 × 720, DPR 1, and 2.2× zoom in the power theme. GPU presentation and network loading are outside that timing.
 
 ```sh
 python3 scripts/benchmark_pan.py --chromium /usr/bin/chromium
 ```
+
+`python3 scripts/benchmark_navigation.py` measures first map readiness, the landmark gallery, and a round trip through all three sections. By default it reports the median of five fresh browser contexts at 20 Mbps and 40 ms simulated latency.
+
+The following Chromium measurements used the same cloud computer and alternated the two versions. Navigation timings are medians of five sessions. The pan result is the median of three 60-frame runs.
+
+| Operation | Original atlas (`7298a2f`) | Optimized atlas |
+| --- | ---: | ---: |
+| First interactive map | 2,071 ms | 1,363 ms |
+| Open the landmark gallery | 386 ms | 240 ms |
+| Open the Gazetteer | 1,404 ms | 97 ms |
+| Open Sources | 1,421 ms | 75 ms |
+| Return to the map | 954 ms | 96 ms |
+| Pan draw time, 95th percentile | 9.5 ms | 6.4 ms |

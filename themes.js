@@ -1,4 +1,4 @@
-import {asset, nearestCell, number} from './atlas-data.js';
+import {readyAsset, nearestCell, number} from './atlas-data.js';
 
 const ramps={
   jade:['#e5e4c4','#baceaa','#80ad8d','#458270','#205a55'],
@@ -74,7 +74,7 @@ function densityField(meta){
   const field={...meta,values:null,image:null};
   let pending;
   field.load=()=>pending ||= (async()=>{
-    const img=new Image();img.src=asset('data/population-detail.png');await img.decode();
+    const img=new Image();img.src=await readyAsset('data/population-detail.png');await img.decode();
     const {width,height}=meta;
     if(img.naturalWidth!==width||img.naturalHeight!==height)throw Error('Population raster size mismatch');
     const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(width,height):document.createElement('canvas');

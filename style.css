@@ -31,7 +31,7 @@ kbd{font-family:var(--sans);border:1px solid #6a7465;border-radius:3px;min-width
 .icon-button:hover{background:#a8b29124}
 body[data-page=atlas]{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 body[data-page=atlas] #header{flex-shrink:0}
-body[data-page=atlas] #app{flex:1;min-height:0;display:flex;flex-direction:column}
+body[data-page=atlas] #app,.atlas-view{flex:1;min-height:0;display:flex;flex-direction:column}
 .map-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:#a3ac87;isolation:isolate}
 #map{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-3px}
 #map.panning{cursor:grabbing!important}
@@ -136,6 +136,17 @@ dialog::backdrop{background:#172d295c;backdrop-filter:blur(2px)}
 .help-list dt{font-weight:600;margin-top:14px}.help-list dt:first-child{margin-top:0}
 .help-list dd{margin:4px 0 0;font-size:14px;line-height:1.55;color:#586555}
 .reading-dialog .card-art{height:155px}
+.city-illustration[data-art=xian-bell-tower]{background-image:url(assets/xian-bell-tower.webp)}
+.city-illustration[data-art=beijing]{background-image:url(assets/beijing.webp)}
+.city-illustration[data-art=chengdu]{background-image:url(assets/chengdu.webp)}
+.city-illustration[data-art=lhasa]{background-image:url(assets/lhasa.webp)}
+.city-illustration[data-art=shanghai]{background-image:url(assets/shanghai.webp)}
+.landmark-gallery i,.specimen-art i{background-image:url(assets/cities.webp)}
+.share-content{padding:16px 20px 20px}
+.share-content label{display:block;font-size:13px;margin-bottom:6px}
+.share-content>div{display:flex;gap:8px}
+#view-link{min-width:0;flex:1;border:1px solid #b3b49e;border-radius:4px;background:#fffaf0;padding:8px;font:13px var(--sans);color:var(--ink)}
+#copy-status{margin:10px 0 0;color:#536557;font-size:13px}
 .record-content h2{font-size:31px}
 .record-content h2 span{color:#8a7451}
 .record-sub{font-size:13px;color:#6d7564}
@@ -323,4 +334,3 @@ th,td{padding:10px 12px;border-bottom:1px solid #d5d5bf}th:first-child,td:first-
 .pin-symbols{padding:8px 20px 20px;overflow:auto;max-height:60dvh}.pin-symbols h3{font:500 18px var(--serif);margin:13px 0 7px}
 .pin-symbols>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.pin-symbols span{display:flex;align-items:center;gap:6px;font-size:12px}.pin-symbols canvas{width:23px;height:23px;flex:none}.pin-symbols p{font-size:12px;line-height:1.5}
 @media(max-width:720px){.pin-setting{margin-inline:8px;flex-wrap:nowrap}.pin-setting select{max-width:84px;font-size:10px}#pin-key{flex:0 0 17px;border:0}.landmark-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.landmark-gallery i{width:62px;height:62px}.pin-symbols>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
-

@@ -27,15 +27,23 @@ function plate(ctx,x,y,w,h,r=3){
 }
 // Broad-phase collision detection: labels only test boxes in nearby screen buckets.
 class OccupiedSpace {
-  constructor(){this.buckets=new Map();}
-  keys(box,gap){
-    const ids=[];
-    for(let x=Math.floor((box.x-gap)/48);x<=Math.floor((box.x+box.w+gap)/48);x++)
-      for(let y=Math.floor((box.y-gap)/48);y<=Math.floor((box.y+box.h+gap)/48);y++)ids.push(x+','+y);
-    return ids;
+  constructor(width){this.columns=Math.max(1,Math.ceil(width/48));this.buckets=[];}
+  column(x){return clamp(Math.floor(x/48),0,this.columns-1);}
+  overlaps(box,gap){
+    const left=this.column(box.x-gap),right=this.column(box.x+box.w+gap);
+    const top=Math.max(0,Math.floor((box.y-gap)/48)),bottom=Math.max(0,Math.floor((box.y+box.h+gap)/48));
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const bucket=this.buckets[y*this.columns+x];
+      if(bucket)for(const other of bucket)if(insideBox(box,other,gap))return true;
+    }
+    return false;
   }
-  overlaps(box,gap){return this.keys(box,gap).some(k=>this.buckets.get(k)?.some(b=>insideBox(box,b,gap)));}
-  add(box){for(const k of this.keys(box,0)){if(!this.buckets.has(k))this.buckets.set(k,[]);this.buckets.get(k).push(box);}}
+  add(box){
+    const left=this.column(box.x),right=this.column(box.x+box.w);
+    const top=Math.max(0,Math.floor(box.y/48)),bottom=Math.max(0,Math.floor((box.y+box.h)/48));
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)
+      (this.buckets[y*this.columns+x]??=[]).push(box);
+  }
 }
 // Preserve gazetteer / capacity priority while querying just the visible geographic buckets.
 class PlaceIndex {
@@ -48,13 +56,18 @@ class PlaceIndex {
     });
   }
   query(low,high){
+    const left=Math.floor(low.x/3),right=Math.floor(high.x/3),top=Math.floor(low.y/3),bottom=Math.floor(high.y/3);
+    const last=this.last;
+    if(last&&left===last.left&&right===last.right&&top===last.top&&bottom===last.bottom)return last.places;
     const visible=[];
-    for(let x=Math.floor(low.x/3);x<=Math.floor(high.x/3);x++){
-      for(let y=Math.floor(low.y/3);y<=Math.floor(high.y/3);y++){
+    for(let x=left;x<=right;x++){
+      for(let y=top;y<=bottom;y++){
         const records=this.buckets.get(x+','+y);if(records)visible.push(...records);
       }
     }
-    return visible.sort((a,b)=>a.order-b.order).map(e=>e.place);
+    const places=visible.sort((a,b)=>a.order-b.order).map(e=>e.place);
+    this.last={left,right,top,bottom,places};
+    return places;
   }
 }
 function surface(w,h){
@@ -109,7 +122,16 @@ export class AtlasMap {
   async init(){
     const names=['landscape','mountains','forest','farmland','dunes','cities'];
     const imgs=await Promise.all(names.map(n=>loadImage(n==='landscape'?'data/landscape.webp':n==='cities'?'assets/cities.webp':'assets/tiles/'+n+'.webp')));
-    this.art=Object.fromEntries(names.map((n,i)=>[n,imgs[i]]));this.makeBoard();this.resize();this.draw();
+    this.art=Object.fromEntries(names.map((n,i)=>[n,imgs[i]]));
+    const maxWidth=Math.ceil(SQ3*this.grid.r*48*2.3);
+    for(const name of ['mountains','forest','farmland','dunes']){
+      const image=this.art[name],width=Math.min(maxWidth,image.naturalWidth);
+      const stamp=surface(width,Math.round(width*image.naturalHeight/image.naturalWidth));
+      const ctx=stamp.getContext('2d');ctx.imageSmoothingQuality='high';
+      ctx.drawImage(image,0,0,stamp.width,stamp.height);
+      this.art[name]=stamp;
+    }
+    this.prepareBoard();this.resize();this.request();
   }
   project(lon,lat){return {x:(lon-this.grid.bounds[0])*this.grid.aspect,y:this.grid.bounds[3]-lat};}
   inCountry(lon,lat){
@@ -129,7 +151,9 @@ export class AtlasMap {
   worldSize(){const [west,south,east,north]=this.grid.bounds;return {w:(east-west)*this.grid.aspect,h:north-south};}
   resize(){
     const box=this.canvas.getBoundingClientRect();if(!box.width||!box.height)return;
-    this.w=Math.round(box.width);this.h=Math.round(box.height);const dpr=Math.min(window.devicePixelRatio||1,2);
+    const width=Math.round(box.width),height=Math.round(box.height),dpr=Math.min(window.devicePixelRatio||1,2);
+    if(this.w===width&&this.h===height&&this.dpr===dpr)return;
+    this.w=width;this.h=height;
     this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr);this.dpr=dpr;
     this.base=this.w>900?Math.max(12,Math.min((this.w-205)/51,(this.h-45)/36.5)):Math.max(this.w/51,this.h/32,21);
     if(this.w<650 && !this.didMobile){this.didMobile=true;this.center=this.project(108.0,35.0);}
@@ -139,14 +163,34 @@ export class AtlasMap {
     const {w,h}=this.worldSize(),dx=this.w/this.scale/2,dy=this.h/this.scale/2;
     this.center.x=dx*2>w?w/2:clamp(this.center.x,dx,w-dx);this.center.y=dy*2>h?h/2:clamp(this.center.y,dy,h-dy);
   }
-  makeBoard(){
-    const {w,h}=this.worldSize(),unit=48;
+  prepareBoard(){
+    const {w,h}=this.worldSize(),sample=4,r=this.grid.r;
+    const mask=surface(Math.ceil(w*sample)+1,Math.ceil(h*sample)+1);
+    const ink=mask.getContext('2d',{willReadFrequently:true});
+    ink.scale(sample,sample);ink.fill(this.focusPath,'evenodd');
+    // Keep a margin wider than the largest stamp so artwork crossing the outline survives.
+    ink.lineWidth=12*r+1;ink.lineJoin='round';ink.stroke(this.focusPath);
+    const pixels=ink.getImageData(0,0,mask.width,mask.height).data;
+    this.boardCells=[];this.gridPath=new Path2D();
+    for(let i=0;i<this.grid.cells.length;i++){
+      const row=Math.floor(i/this.grid.cols),col=i%this.grid.cols;
+      const x=SQ3*r*(col+row%2*.5),y=1.5*r*row;
+      const sx=Math.floor(x*sample),sy=Math.floor(y*sample);
+      if(sx>=mask.width||sy>=mask.height||!pixels[(sy*mask.width+sx)*4+3])continue;
+      this.boardCells.push({i,type:this.grid.cells[i][0],x:x*48,y:y*48});
+      this.gridPath.moveTo(x-SQ3*r/2,y-r/2);this.gridPath.lineTo(x,y-r);
+      this.gridPath.lineTo(x+SQ3*r/2,y-r/2);this.gridPath.lineTo(x+SQ3*r/2,y+r/2);
+    }
+    this.labelWidths=new Map();this.badges=new Map();this.textMeasure=surface(1,1).getContext('2d');
+  }
+  makeBoard(unit){
+    const {w,h}=this.worldSize();
     const board=surface(Math.ceil(w*unit),Math.ceil(h*unit));
     const c=board.getContext('2d');c.drawImage(this.art.landscape,0,0,board.width,board.height);
-    const r=this.grid.r*unit,dx=SQ3*r;
-    for(let i=0;i<this.grid.cells.length;i++){
-      const [type]=this.grid.cells[i],row=Math.floor(i/this.grid.cols),col=i%this.grid.cols;
-      const x=dx*(col+(row%2)*.5),y=1.5*r*row,n=hash(i,3);
+    c.scale(unit/48,unit/48);
+    const r=this.grid.r*48,dx=SQ3*r;
+    for(const {i,type,x,y} of this.boardCells){
+      const n=hash(i,3);
       c.beginPath();hexPath(c,x,y,r);c.fillStyle=n>.52?'rgba(255,232,170,'+(.025+.13*n)+')':'rgba(56,69,45,'+(.02+.1*n)+')';c.fill();
       if(type===0){
         if(hash(i,15)<.5){c.strokeStyle='rgba(228,231,189,.4)';c.lineWidth=.7;c.beginPath();
@@ -157,35 +201,29 @@ export class AtlasMap {
         for(let a=0;a<3;a++){const ax=x+(hash(i,a+22)-.5)*r,ay=y+(hash(i,a+58)-.5)*r;c.moveTo(ax-2,ay-2);c.lineTo(ax,ay);c.lineTo(ax+1.2,ay-3);}c.stroke();
       }
     }
-    this.board=board.transferToImageBitmap?.()??board;
+    this.board?.close?.();this.board=board.transferToImageBitmap?.()??board;
     const details=surface(board.width,board.height);
-    const a=details.getContext('2d');a.imageSmoothingQuality='high';
-    for(let i=0;i<this.grid.cells.length;i++){
-      const [type]=this.grid.cells[i],row=Math.floor(i/this.grid.cols),col=i%this.grid.cols,n=hash(i,4);
+    const a=details.getContext('2d');a.scale(unit/48,unit/48);a.imageSmoothingQuality='medium';
+    for(const cell of this.boardCells){
+      const {i,type}=cell,n=hash(i,4);
       let sprite,size;
       if(type===5 && n<.66){sprite=this.art.mountains;size=dx*(1.04+hash(i,2)*1.24);}
       if(type===2 && n<.43){sprite=this.art.forest;size=dx*(.73+hash(i,2)*.63);}
       if(type===3 && n<.25){sprite=this.art.farmland;size=dx*(.82+hash(i,2)*.6);}
       if(type===4 && n<.20){sprite=this.art.dunes;size=dx*(.77+hash(i,2)*.85);}
       if(!sprite)continue;
-      const x=dx*(col+(row%2)*.5)+(hash(i,9)-.5)*r*.8,y=1.5*r*row+(hash(i,17)-.5)*r*.5;
-      const sh=size*sprite.naturalHeight/sprite.naturalWidth;
+      const x=cell.x+(hash(i,9)-.5)*r*.8,y=cell.y+(hash(i,17)-.5)*r*.5;
+      const sh=size*sprite.height/sprite.width;
       a.save();a.translate(x,y+sh*.3);if(hash(i,39)>.5)a.scale(-1,1);
       a.globalAlpha=type===5?.96:type===4?.77:.9;
       a.drawImage(sprite,-size/2,-sh,size,sh);a.restore();
     }
-    this.artLayer=details.transferToImageBitmap?.()??details;
-    this.labelWidths=new Map();this.badges=new Map();
-    this.textMeasure=surface(1,1).getContext('2d');
-    this.gridPath=new Path2D();
-    for(let r=0;r<this.grid.rows;r++)for(let col=0;col<this.grid.cols;col++){
-      const rad=this.grid.r, x=SQ3*rad*(col+(r%2)*.5),y=1.5*rad*r;
-      this.gridPath.moveTo(x-SQ3*rad/2,y-rad/2);this.gridPath.lineTo(x,y-rad);this.gridPath.lineTo(x+SQ3*rad/2,y-rad/2);this.gridPath.lineTo(x+SQ3*rad/2,y+rad/2);
-    }
+    this.artLayer?.close?.();this.artLayer=details.transferToImageBitmap?.()??details;
+    this.boardUnit=unit;this.baseKey=null;
   }
-  request(){if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.draw();});}
+  request(){if(!this.frame&&!this.paused)this.frame=requestAnimationFrame(()=>{this.frame=0;if(!this.paused)this.draw();});}
   draw(){
-    if(!this.artLayer||!this.w)return;
+    if(!this.boardCells||!this.w)return;
     const c=this.ctx,s=this.scale,{w,h}=this.worldSize(),orig=this.screen(0,0);this.hits=[];
     c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#d8ded9';c.fillRect(0,0,this.w,this.h);
     c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
@@ -232,9 +270,11 @@ export class AtlasMap {
     this.hooks.status({zoom:this.zoom,center:co,scale:s});
   }
   baseImage(){
-    const key=this.lens+':'+this.flags.grid+':'+Boolean(this.railGuideOpen);
+    const unit=this.scale*this.dpr<=24?24:42,textureUnit=unit===24?28:48;
+    if(!this.board||this.boardUnit<textureUnit)this.makeBoard(textureUnit);
+    const key=this.lens+':'+this.flags.grid+':'+Boolean(this.railGuideOpen)+':'+unit;
     if(this.baseKey===key)return this.composite;
-    const unit=42,{w,h}=this.worldSize();
+    const {w,h}=this.worldSize();
     const canvas=surface(Math.ceil(w*unit),Math.ceil(h*unit));
     const paint=canvas.getContext('2d',{alpha:false});
     paint.setTransform(unit,0,0,unit,0,0);
@@ -314,7 +354,7 @@ export class AtlasMap {
     }
   }
   drawFeatures(c){
-    const occupied=new OccupiedSpace(),visible=[];
+    const occupied=new OccupiedSpace(this.w),visible=[];
     const low=this.fromScreen(-90,-75),high=this.fromScreen(this.w+90,this.h+75);
     const inView=(p,margin=30)=>p.x>-margin&&p.x<this.w+margin&&p.y>-margin&&p.y<this.h+margin;
     const cityList=this.railGuideOpen?this.capitals:this.zoom>2.15?this.cityIndex.query(low,high):this.zoom>1.42?this.cities.slice(0,125):this.capitals;
@@ -436,6 +476,19 @@ export class AtlasMap {
   }
   minZoom(){return Math.min(1,Math.max(.31,Math.min(this.w/(55*this.base),this.h/(39*this.base))));}
   reset(){this.zoom=1;this.center={...this.homeCenter};if(this.w<650)this.center=this.project(108,35);this.bound();this.request();}
+  cameraParam(){
+    const {lon,lat}=this.inverse(this.center.x,this.center.y);
+    return [lon.toFixed(4),lat.toFixed(4),this.zoom.toFixed(3)].join(',');
+  }
+  restoreCamera(value){
+    if(!value)return;
+    const parts=value.split(',');
+    if(parts.length!==3||parts.some(part=>!part.trim()))return;
+    const [lon,lat,zoom]=parts.map(Number),[west,south,east,north]=this.grid.bounds;
+    if(![lon,lat,zoom].every(Number.isFinite)||lon<west||lon>east||lat<south||lat>north||zoom<=0)return;
+    this.zoom=clamp(zoom,this.minZoom(),this.maxZoom());this.center=this.project(lon,lat);
+    this.bound();this.request();
+  }
   locate(place){
     const point=this.project(place.lon,place.lat),world=this.worldSize();
     const edgeX=Math.max(1,Math.min(point.x,world.w-point.x)),edgeY=Math.max(1,Math.min(point.y,world.h-point.y));

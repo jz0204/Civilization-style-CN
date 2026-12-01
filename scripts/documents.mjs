@@ -34,7 +34,7 @@ async function manifest(){
 async function compile({files,version}){
   const [contents,bundle]=await Promise.all([
     Promise.all(files.filter(file=>!file.endsWith('.js')).map(async file=>[file,await readFile(path.join(root,file))])),
-    build({entryPoints:[path.join(root,'app.js')],bundle:true,write:false,format:'iife',target:'es2020',charset:'utf8',legalComments:'none'})
+    build({entryPoints:[path.join(root,'app.js')],bundle:true,minify:true,write:false,format:'iife',target:'es2020',charset:'utf8',legalComments:'none'})
   ]);
   const source=new Map(contents),assets={},data={};
   for(const [file,bytes] of contents){
@@ -52,10 +52,14 @@ async function compile({files,version}){
   });
   const runtime=bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
   const media=Object.fromEntries(Object.entries(assets).filter(([file])=>file!==overview&&file!==seal&&!file.endsWith('.woff2')));
-  const resources=JSON.stringify({data,assets:media,cssImages}).replace(/</g,'\\u003c');
+  const deferred=['assets/beijing.webp','assets/chengdu.webp','assets/lhasa.webp','assets/shanghai.webp','data/population-detail.png'];
+  const extra={};
+  for(const file of deferred){extra[file]=media[file];delete media[file];}
+  const resources=JSON.stringify({data,assets:media,cssImages,deferred}).replace(/</g,'\\u003c');
+  const tail='<script type="application/json" id="atlas-extra-media">'+JSON.stringify(extra)+'</script>';
   function render(file,portable=false){
     const edition=portable?' data-portable':'';
-    const scripts='<script type="application/json" id="atlas-resources"'+edition+'>'+resources+'</script>\n<script>'+runtime+'</script>';
+    const scripts='<script type="application/json" id="atlas-resources"'+edition+'>'+resources+'</script>\n<script>'+runtime+'</script>\n'+tail;
     return source.get(file).toString()
       .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css+'</style>')
       .replace('href="./assets/seal.png"',()=>'href="'+assets[seal]+'"')
