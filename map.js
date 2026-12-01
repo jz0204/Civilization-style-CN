@@ -1,3 +1,4 @@
+import {provinceBoard} from './province-board.js';
 import {drawCitySites,siteKinds} from './city-sites.js';
 import {asset, coords, displayName, layers, nearestCell, palette, priorities, tileRecord} from './atlas-data.js';
 
@@ -100,7 +101,7 @@ export class AtlasMap {
     });
     this.citySites=data.citySites;
     this.hubIndex=new PlaceIndex([...data.siteCatalog.values()].filter(p=>['airport','port','harbor','wharf'].includes(p.kind)).sort((a,b)=>Number(Boolean(b.large))-Number(Boolean(a.large))),this.project.bind(this));
-    this.coverTiles=new CityCoverTiles(data.nationalCover.tiles);
+    this.coverTiles=new CityCoverTiles(data.nationalCover.tiles,data.nationalCover.classes);
 
     this.citySiteView=null;this.cityCovers=new Map([['1796236',data.shanghaiCover]]);
     this.cityHexes=new CityHexes(data.cityHexes,[...data.byKey.values(),...Array.from(data.siteCatalog.values()).filter(p=>!p.corridor)],this.project.bind(this));this.cityHits=[];this.cityFocus=null;this.cityCell=0;
@@ -113,6 +114,7 @@ export class AtlasMap {
       return {path,rank,label,minX,minY,maxX,maxY};
     })]));
     this.cities=[...data.places.cities].sort((a,b)=>(priorities.get(a.id)??(a.kind==='PPLA'?30:100))-(priorities.get(b.id)??(b.kind==='PPLA'?30:100))||b.pop-a.pop);
+    this.landmarkCities=this.cities.filter(p=>priorities.has(p.id));
     this.capitals=this.cities.filter(p=>p.kind==='PPLA'||p.kind==='PPLC');
     const project=this.project.bind(this);
     this.focusPath=polygonPath(data.cartography.focus,project);
@@ -126,20 +128,11 @@ export class AtlasMap {
     this.labels=geoLabels.map(([label,lon,lat,kind])=>({label,lon,lat,kind,domestic:this.inCountry(lon,lat)}));
     this.cityIndex=new PlaceIndex(this.cities,project);
     this.plantIndex=new PlaceIndex(data.places.plants,project);
-    this.provincePaths=new Map();
-    for(const region of this.analysis.regions.values()){
-      const path=new Path2D();
-      for(const polygon of region.geometry)for(const ring of polygon){
-        for(let i=0;i<ring.length;i++){const {x,y}=project(...ring[i]);i?path.lineTo(x,y):path.moveTo(x,y);}
-        path.closePath();
-      }
-      this.provincePaths.set(region.name,path);
-    }
     this.controls();this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);
   }
   async init(){
-    const names=['landscape','mountains','forest','farmland','dunes','town','cities'];
-    const imgs=await Promise.all(names.map(n=>loadImage(n==='landscape'?'data/landscape.webp':n==='cities'?'assets/cities.webp':'assets/tiles/'+n+'.webp')));
+    const names=['mountains','forest','farmland','dunes','town','cities'];
+    const imgs=await Promise.all(names.map(n=>loadImage(n==='cities'?'assets/cities.webp':'assets/tiles/'+n+'.webp')));
     this.art=Object.fromEntries(names.map((n,i)=>[n,imgs[i]]));
     const maxWidth=Math.ceil(SQ3*this.grid.r*48*2.3);
     for(const name of ['mountains','forest','farmland','dunes']){
@@ -270,17 +263,41 @@ export class AtlasMap {
       this.gridPath.moveTo(x-SQ3*r/2,y-r/2);this.gridPath.lineTo(x,y-r);
       this.gridPath.lineTo(x+SQ3*r/2,y-r/2);this.gridPath.lineTo(x+SQ3*r/2,y+r/2);
     }
+    this.provinces=provinceBoard(this.grid,this.boardCells,(i,x,y)=>{
+      const point=this.inverse(x,y);
+      return this.inCountry(point.lon,point.lat)?this.analysis.provinceOf({...point,key:'tile:'+i})?.name:null;
+    });
+    this.provinceSeams=new Path2D();
+    this.territories=new Map();
+    for(const [name,lon,lat] of [['Hong Kong',114.17,22.32],['Macao',113.54,22.20],['Shanghai',121.46,31.22],['Beijing',116.4,39.9],['Tianjin',117.2,39.13]]){
+      if(this.provinces.regions.some(g=>g.name===name))continue;
+      this.provinces.regions.push({name,count:1,candidates:[this.project(lon,lat)],edges:[]});
+    }
+    for(const group of this.provinces.regions){
+      group.band=new Path2D();
+      const tiles=new Path2D();
+      for(const cell of group.cells||[])hexPath(tiles,cell.x,cell.y,this.grid.r);
+      this.territories.set(group.name,tiles);
+      for(const [x,y,ax,ay,bx,by] of group.edges){
+        group.band.moveTo(ax,ay);group.band.lineTo(bx,by);
+        group.band.lineTo(bx+(x-bx)*.23,by+(y-by)*.23);
+        group.band.lineTo(ax+(x-ax)*.23,ay+(y-ay)*.23);group.band.closePath();
+        this.provinceSeams.moveTo(ax,ay);this.provinceSeams.lineTo(bx,by);
+      }
+    }
     this.labelWidths=new Map();this.badges=new Map();this.textMeasure=surface(1,1).getContext('2d');
   }
   makeBoard(unit){
     const {w,h}=this.worldSize();
     const board=surface(Math.ceil(w*unit),Math.ceil(h*unit));
-    const c=board.getContext('2d');c.drawImage(this.art.landscape,0,0,board.width,board.height);
+    const c=board.getContext('2d');
     c.scale(unit/48,unit/48);
     const r=this.grid.r*48,dx=SQ3*r;
     for(const {i,type,x,y} of this.boardCells){
       const n=hash(i,3);
-      c.beginPath();hexPath(c,x,y,r);c.fillStyle=n>.52?'rgba(255,232,170,'+(.025+.13*n)+')':'rgba(56,69,45,'+(.02+.1*n)+')';c.fill();
+      c.beginPath();hexPath(c,x,y,r+.10);
+      c.fillStyle=palette[type];c.fill();
+      c.fillStyle=n>.52?'rgba(255,232,170,'+(.025+.13*n)+')':'rgba(56,69,45,'+(.02+.1*n)+')';c.fill();
       if(type===0){
         if(hash(i,15)<.5){c.strokeStyle='rgba(228,231,189,.4)';c.lineWidth=.7;c.beginPath();
           for(let a=0;a<2;a++){const ay=y+(a-.5)*4,ax=x+(a-.5)*5;c.moveTo(ax-4,ay);c.quadraticCurveTo(ax-2,ay+1.7,ax,ay);c.quadraticCurveTo(ax+2,ay-1,ax+4,ay);}c.stroke();}continue;
@@ -296,12 +313,12 @@ export class AtlasMap {
     for(const cell of this.boardCells){
       const {i,type}=cell,n=hash(i,4);
       let sprite,size;
-      if(type===5 && n<.66){sprite=this.art.mountains;size=dx*(1.04+hash(i,2)*1.24);}
-      if(type===2 && n<.43){sprite=this.art.forest;size=dx*(.73+hash(i,2)*.63);}
-      if(type===3 && n<.25){sprite=this.art.farmland;size=dx*(.82+hash(i,2)*.6);}
-      if(type===4 && n<.20){sprite=this.art.dunes;size=dx*(.77+hash(i,2)*.85);}
+      if(type===5&&n<.78){sprite=this.art.mountains;size=dx*(.76+hash(i,2)*.32);}
+      if(type===2 && n<.82){sprite=this.art.forest;size=dx*(.78+hash(i,2)*.22);}
+      if(type===3 && n<.57){sprite=this.art.farmland;size=dx*(.75+hash(i,2)*.22);}
+      if(type===4 && n<.38){sprite=this.art.dunes;size=dx*(.72+hash(i,2)*.25);}
       if(!sprite)continue;
-      const x=cell.x+(hash(i,9)-.5)*r*.8,y=cell.y+(hash(i,17)-.5)*r*.5;
+      const x=cell.x+(hash(i,9)-.5)*r*.15,y=cell.y+(hash(i,17)-.5)*r*.15;
       const sh=size*sprite.height/sprite.width;
       a.save();a.translate(x,y+sh*.3);if(hash(i,39)>.5)a.scale(-1,1);
       a.globalAlpha=type===5?.96:type===4?.77:.9;
@@ -322,7 +339,7 @@ export class AtlasMap {
   draw(){
     if(!this.boardCells||!this.w)return;
     const c=this.ctx,s=this.scale,{w,h}=this.worldSize(),orig=this.screen(0,0);this.hits=[];this.cityHits=[];
-    const local=this.cityFocus&&(this.citySiteView||this.cityHexes.radius*s>=4);
+    const local=this.cityFocus&&this.cityHexes.radius*s>=3;
     c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#d8ded9';c.fillRect(0,0,this.w,this.h);
     c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
     if(local){
@@ -333,6 +350,10 @@ export class AtlasMap {
     }else c.drawImage(this.baseImage(),orig.x,orig.y,w*s,h*s);
     c.save();c.translate(orig.x,orig.y);c.scale(s,s);
     c.save();c.clip(this.focusPath,'evenodd');
+    const province=(this.hover?.type==='tile'?this.hover:this.selected)?.province;
+    if(!local&&this.flags.borders&&province&&this.territories.has(province)){
+      c.fillStyle='#fff2ba46';c.fill(this.territories.get(province));
+    }
     const fine=this.analysis.density;
     if(!local&&this.lens==='density'&&fine.image){
       const edge=this.project(fine.west,fine.north);
@@ -356,14 +377,9 @@ export class AtlasMap {
       lines('railways','rgba(99,91,72,.58)',.85,[2.4,1.7]);
       drawCorridors(c,this);
     }
-    if(this.flags.borders || themeById.get(this.lens)?.scope==='Province')lines('provs','rgba(75,67,54,.83)',1.1,[2.5,2.5]);
+    if(local&&this.flags.borders)lines('provs','rgba(75,67,54,.83)',1.1,[2.5,2.5]);
     c.restore();
     c.save();
-    const cover=local&&this.cityCover?.bitmap;
-    if(cover){
-      const [west,south,east,north]=this.cityCover.bounds,a=this.project(west,north),b=this.project(east,south);
-      const outside=new Path2D();outside.rect(-1,-1,w+2,h+2);outside.rect(a.x,a.y,b.x-a.x,b.y-a.y);c.clip(outside,'evenodd');
-    }
     c.strokeStyle='#716f5c';c.lineWidth=1.15/s;c.setLineDash([]);c.stroke(this.focusPath);c.restore();
     c.restore();
     if(local){
@@ -394,7 +410,7 @@ export class AtlasMap {
   baseImage(){
     const unit=this.scale*this.dpr<=24?24:42,textureUnit=unit===24?28:48;
     if(!this.board||this.boardUnit<textureUnit)this.makeBoard(textureUnit);
-    const key=this.lens+':'+this.flags.grid+':'+Boolean(this.railGuideOpen)+':'+unit;
+    const key=this.lens+':'+this.flags.grid+':'+this.flags.borders+':'+Boolean(this.railGuideOpen)+':'+unit;
     if(this.baseKey===key)return this.composite;
     const {w,h}=this.worldSize();
     const canvas=surface(Math.ceil(w*unit),Math.ceil(h*unit));
@@ -414,19 +430,21 @@ export class AtlasMap {
       const values=this.analysis.series[theme.id],rad=this.grid.r;
       paint.globalAlpha=.91;
       for(let i=0;i<this.grid.cells.length;i++){
-        const value=values?.[i];
+        const value=provincial?this.analysis.regions.get(this.provinces.owners.get(i))?.[theme.id]:values?.[i];
         if(!this.grid.cells[i][0]&&(!Number.isFinite(value)||(['heritage','rail'].includes(theme.id)&&value===0)))continue;
         const row=Math.floor(i/this.grid.cols);
         paint.beginPath();hexPath(paint,SQ3*rad*(i%this.grid.cols+row%2*.5),row*1.5*rad,rad);
         paint.fillStyle=classColor(theme,value);paint.fill();
       }
-      if(provincial)for(const region of this.analysis.regions.values()){
-        paint.fillStyle=classColor(theme,region[theme.id]);paint.fill(this.provincePaths.get(region.name),'evenodd');
-      }
     }
     paint.globalAlpha=1;
     if(this.flags.grid&&this.lens!=='density'){paint.strokeStyle='rgba(73,75,50,.30)';paint.lineWidth=.022;paint.stroke(this.gridPath);}
     paint.globalAlpha=this.lens==='terrain'?1:.34;paint.drawImage(this.artLayer,0,0,w,h);
+    if(this.flags.borders||theme?.scope==='Province'){
+      paint.globalAlpha=.81;
+      for(const group of this.provinces.regions){paint.fillStyle=group.color;paint.fill(group.band);}
+      paint.globalAlpha=1;paint.strokeStyle='#594b3e';paint.lineWidth=.045;paint.lineJoin='round';paint.stroke(this.provinceSeams);
+    }
     if(this.railGuideOpen){paint.globalAlpha=.42;paint.fillStyle='#f6f0dc';paint.fillRect(0,0,w,h);}
     paint.restore();
     this.composite?.close?.();this.baseKey=key;
@@ -467,6 +485,7 @@ export class AtlasMap {
   }
   drawGeoNames(c){
     for(const {label,lon,lat,kind,domestic} of this.labels){
+      if(domestic&&this.flags.borders&&kind!=='river')continue;
       if(!domestic&&kind!=='country'&&kind!=='sea')continue;
       const {x,y}=this.screenGeo({lon,lat});if(x<5||x>this.w-5||y<8||y>this.h-6)continue;
       if(this.zoom<.85&&['river','small'].includes(kind))continue;
@@ -478,11 +497,29 @@ export class AtlasMap {
       c.fillStyle=domestic?(kind==='river'?'#396a72':'#665e45'):'#8d948d';c.fillText(label,0,0);c.restore();
     }
   }
+  drawProvinceNames(ctx,occupied){
+    if(this.railGuideOpen||!(this.flags.borders||themeById.get(this.lens)?.scope==='Province'))return;
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    for(const {name,candidates,count} of this.provinces.regions){
+      if(count<8&&this.zoom<1.55)continue;
+      const size=clamp(9+Math.sqrt(count)*this.zoom*.55,11,26);
+      ctx.font='600 '+size+'px Georgia,serif';ctx.letterSpacing=(size*.075)+'px';
+      const label=name.toUpperCase(),width=ctx.measureText(label).width;
+      for(const point of candidates){
+        const {x,y}=this.screen(point.x,point.y);
+        const box={x:x-width/2-2,y:y-size/2-1,w:width+4,h:size+2};
+        if(box.x<0||box.x+box.w>this.w||box.y<0||box.y+box.h>this.h||occupied.overlaps(box,2))continue;
+        ctx.strokeStyle='#f5e7c8ed';ctx.lineWidth=3;ctx.strokeText(label,x,y);
+        ctx.fillStyle='#433b30';ctx.fillText(label,x,y);occupied.add(box);break;
+      }
+    }
+    ctx.restore();
+  }
   drawFeatures(c){
     const occupied=new OccupiedSpace(this.w),visible=[];
     const low=this.fromScreen(-90,-75),high=this.fromScreen(this.w+90,this.h+75);
     const inView=(p,margin=30)=>p.x>-margin&&p.x<this.w+margin&&p.y>-margin&&p.y<this.h+margin;
-    const cityList=this.railGuideOpen?this.capitals:this.zoom>2.15?this.cityIndex.query(low,high):this.zoom>1.42?this.cities.slice(0,125):this.capitals;
+    const cityList=this.railGuideOpen?this.capitals:this.zoom>2.15?this.cityIndex.query(low,high):this.zoom>1.42?this.cities.slice(0,125):this.flags.borders?this.landmarkCities:this.capitals;
     const selected=this.selected;
     const entries=selected&&!['tile','sample','stations'].includes(selected.type)&&!this.railRoute?[selected]:[];
     if(this.flags.cities)for(const city of cityList){if(city.key!==selected?.key)entries.push(city);}
@@ -511,6 +548,7 @@ export class AtlasMap {
       }
       c.restore();
     }
+    this.drawProvinceNames(c,occupied);
     const drawResources=(list,type,threshold)=>{
       for(const p of list){
         if(p.key===selected?.key)continue;
@@ -638,7 +676,11 @@ export class AtlasMap {
       const pt=this.fromScreen(x,y),geo=this.inverse(pt.x,pt.y),fine=this.analysis.density;
       const value=fine.record(fine.index(geo.lon,geo.lat));if(value)return value;
     }
-    const idx=this.cellAt(x,y);return idx>=0?tileRecord(this.grid,idx):null;
+    const idx=this.cellAt(x,y);
+    if(idx<0)return null;
+    const tile=tileRecord(this.grid,idx);
+    tile.province=this.provinces.owners.get(idx);
+    return tile;
   }
   hit(x,y){
     for(let i=this.hits.length-1;i>=0;i--){const b=this.hits[i];if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b.p;}
@@ -669,10 +711,6 @@ export class AtlasMap {
   focusCity(city,animate=true){
     if(this.cityFocus!==city)this.districtSites=this.cityHexes.indexSites(this.citySites.get(city.id),this.project.bind(this));
     this.cityFocus=city;
-    const cover=this.cityCover;
-    if(cover?.image&&!cover.bitmap&&!cover.loading){
-      cover.loading=loadImage(cover.image).then(img=>{cover.bitmap=img;this.request();}).catch(()=>{cover.loading=null;});
-    }
     const cells=this.cityHexes.cells(city),radius=this.cityHexes.radius;
     const target=cells[this.cityCell]||cells[0],mobile=this.w<=720;
     const radiusPx=mobile?Math.min(39,this.w*.093):Math.min(58,Math.max(40,this.h*.066));

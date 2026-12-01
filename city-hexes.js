@@ -46,40 +46,38 @@ function axialKey(x,y,radius){
   return q+','+r;
 }
 export class CityCoverTiles{
-  constructor(tiles){
+  constructor(tiles,classes){
     this.available=new Set(tiles.map(([west,south])=>west+','+south));
-    this.cache=new Map();
+    this.cache=new Map();this.visible=new Set();
+    this.colors=new Map(Object.values(classes).map(([,color])=>[parseInt(color.slice(1),16),color]));
   }
-  image(key,map){
-    if(this.cache.has(key))return this.cache.get(key).image;
-    const entry={image:null};this.cache.set(key,entry);
-    const path='data/city-cover/'+key.replace(',','-')+'.png';
-    readyAsset(path).then(url=>new Promise((resolve,reject)=>{
-      const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;
-    })).then(img=>{entry.image=img;map.request();}).catch(()=>{this.cache.delete(key);});
-    return null;
-  }
-  draw(ctx,map){
-    const a=map.fromScreen(0,0),b=map.fromScreen(map.w,map.h);
-    const nw=map.inverse(a.x,a.y),se=map.inverse(b.x,b.y),visible=new Set();
-    // At national scale the normal atlas basemap remains cheaper and more legible.
-    if(se.lon-nw.lon>25)return;
-    ctx.save();
-    const origin=map.screen(0,0);ctx.translate(origin.x,origin.y);ctx.scale(map.scale,map.scale);
-    ctx.clip(map.focusPath,'evenodd');ctx.setTransform(map.dpr,0,0,map.dpr,0,0);
-    for(let west=Math.floor(nw.lon/3)*3;west<=se.lon;west+=3){
-      for(let south=Math.floor(se.lat/3)*3;south<=nw.lat;south+=3){
-        const key=west+','+south;if(!this.available.has(key))continue;
-        visible.add(key);const img=this.image(key,map);if(!img)continue;
-        const tl=map.screenGeo({lon:west,lat:south+3}),br=map.screenGeo({lon:west+3,lat:south});
-        ctx.drawImage(img,tl.x,tl.y,br.x-tl.x,br.y-tl.y);
-      }
-    }
-    ctx.restore();
+  finishFrame(){
+    if(this.cache.size<=24)return;
     for(const [key,entry] of this.cache){
-      if(this.cache.size<=20)break;
-      if(entry.image&&!visible.has(key))this.cache.delete(key);
+      if(!this.visible.has(key)&&entry.pixels)this.cache.delete(key);
     }
+  }
+  sample(map,lon,lat){
+    const west=3*Math.floor(lon/3),south=3*Math.floor(lat/3),key=west+','+south;
+    if(!this.available.has(key))return null;
+    this.visible.add(key);
+    if(!this.cache.has(key)){
+      const entry={pixels:null};this.cache.set(key,entry);
+      const path='data/city-cover/'+west+'-'+south+'.png';
+      readyAsset(path).then(url=>new Promise((resolve,reject)=>{
+        const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=url;
+      })).then(image=>{
+        const tile=document.createElement('canvas');tile.width=image.width;tile.height=image.height;
+        const paint=tile.getContext('2d');paint.drawImage(image,0,0);
+        entry.width=tile.width;entry.pixels=paint.getImageData(0,0,tile.width,tile.height).data;
+        map.request();
+      }).catch(()=>{this.cache.delete(key);});
+      return null;
+    }
+    const {pixels,width}=this.cache.get(key);if(!pixels)return null;
+    const col=Math.floor((lon-west)*width/3),row=Math.min(width-1,Math.floor((south+3-lat)*width/3));
+    const n=4*(row*width+col);
+    return pixels[n+3]?this.colors.get((pixels[n]<<16)+(pixels[n+1]<<8)+pixels[n+2]):null;
   }
 }
 export class CityHexes{
@@ -119,29 +117,23 @@ export class CityHexes{
     return this.cache.get(city.id);
   }
   localBase(ctx,map){
-    const origin=map.screen(0,0),s=map.scale,r=this.radius;
-    ctx.fillStyle=map.cityCover?.bitmap?'#81afb5':'#bccfc9';ctx.fillRect(0,0,map.w,map.h);
+    const origin=map.screen(0,0),s=map.scale;
+    map.coverTiles.visible.clear();
+    const r=this.radius*Math.max(1,Math.ceil(10/(this.radius*s)));
+    ctx.fillStyle='#b5cac7';ctx.fillRect(0,0,map.w,map.h);
     ctx.save();ctx.translate(origin.x,origin.y);ctx.scale(s,s);
-    ctx.fillStyle='#dddcc6';ctx.fill(map.contextLand,'evenodd');
-    ctx.fillStyle='#dad9bb';ctx.fill(map.focusPath,'evenodd');ctx.clip(map.focusPath,'evenodd');
-    if(map.flags.grid&&r*s>=11){
-      const low=map.fromScreen(-r*s,-r*s),high=map.fromScreen(map.w+r*s,map.h+r*s);
-      ctx.lineWidth=.7/s;ctx.strokeStyle='#b9b99d';
-      for(let row=Math.floor(low.y/(1.5*r));row<=Math.ceil(high.y/(1.5*r));row++){
-        for(let q=Math.floor(low.x/(ROOT3*r)-row/2);q<=Math.ceil(high.x/(ROOT3*r)-row/2);q++){
-          const x=(q+row/2)*ROOT3*r,y=row*1.5*r;
-          hexagon(ctx,x,y,r);ctx.fillStyle=(q+2*row)%3===0?'#d2d4b7':'#dedcc3';ctx.fill();ctx.stroke();
-        }
+    ctx.fillStyle='#e4dfcf';ctx.fill(map.contextLand,'evenodd');
+    ctx.clip(map.focusPath,'evenodd');ctx.fillStyle='#dedcc3';ctx.fill(map.focusPath,'evenodd');
+    const low=map.fromScreen(-r*s,-r*s),high=map.fromScreen(map.w+r*s,map.h+r*s);
+    ctx.lineWidth=.65/s;ctx.strokeStyle='#998e70';ctx.globalAlpha=.66;
+    for(let row=Math.floor(low.y/(1.5*r));row<=Math.ceil(high.y/(1.5*r));row++){
+      for(let q=Math.floor(low.x/(ROOT3*r)-row/2);q<=Math.ceil(high.x/(ROOT3*r)-row/2);q++){
+        const x=(q+row/2)*ROOT3*r,y=row*1.5*r,{lon,lat}=map.inverse(x,y);
+        ctx.fillStyle=map.coverTiles.sample(map,lon,lat)||'#d6d6bc';
+        hexagon(ctx,x,y,r);ctx.fill();if(map.flags.grid)ctx.stroke();
       }
     }
-    ctx.fillStyle='#a5c3c1';ctx.fill(map.contextLakes,'evenodd');ctx.restore();
-    const cover=map.cityCover;
-    if(!cover?.bitmap)map.coverTiles.draw(ctx,map);
-    if(cover?.bitmap){
-      const [west,south,east,north]=cover.bounds;
-      const a=map.screenGeo({lon:west,lat:north}),b=map.screenGeo({lon:east,lat:south});
-      ctx.drawImage(cover.bitmap,a.x,a.y,b.x-a.x,b.y-a.y);
-    }
+    ctx.restore();map.coverTiles.finishFrame();
   }
   draw(ctx,map,city,{miniature=false,selected=-1}={}){
     const cells=this.cells(city);if(!cells.length)return;
@@ -177,7 +169,7 @@ export class CityHexes{
       if(dominant==='50'&&radius>=18){
         // Paved blocks are schematic ground art, using the same perspective as the buildings.
         ctx.save();ctx.clip();ctx.translate(x,y);ctx.scale(radius,radius);
-        ctx.strokeStyle='#e5cda1';ctx.lineWidth=.047;ctx.beginPath();
+        ctx.strokeStyle='#ddc497a8';ctx.lineWidth=.029;ctx.beginPath();
         for(const offset of [-.58,.04,.65]){
           ctx.moveTo(-1.1,offset+.53);ctx.lineTo(1.1,offset-.53);
           ctx.moveTo(-1.1,offset-.53);ctx.lineTo(1.1,offset+.53);

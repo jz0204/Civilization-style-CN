@@ -314,6 +314,29 @@ def check_national_city_sites(browser, root, mobile):
     page.close()
 
 
+def check_province_board(browser, root):
+    page=browser.new_page(viewport={'width':1400,'height':900},reduced_motion='reduce')
+    page.add_init_script("""window.provinceLabels=new Set();
+        const paint=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(value,...args){
+            if(this.canvas.id==='map')window.provinceLabels.add(value);
+            return paint.call(this,value,...args);
+        };""")
+    page.goto(root+'?place=none&view=84,40,2')
+    toggle=page.get_by_role('switch',name='Provinces',exact=True)
+    expect(toggle).to_have_attribute('aria-checked','true')
+    page.wait_for_function("window.provinceLabels.has('XINJIANG')")
+    toggle.click()
+    expect(toggle).to_have_attribute('aria-checked','false')
+    page.evaluate("window.provinceLabels.clear()")
+    page.locator('#zoom-in').click()
+    page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    assert not page.evaluate("window.provinceLabels.has('XINJIANG')")
+    toggle.click()
+    page.wait_for_function("window.provinceLabels.has('XINJIANG')")
+    page.close()
+
+
 def check_streaming(browser, root):
     page = browser.new_page()
     html = page.request.get(root).body()
@@ -370,6 +393,7 @@ if __name__ == '__main__':
         check_without_script(browser, root_url)
         check_streaming(browser, root_url)
         check_map_controls(browser, root_url)
+        check_province_board(browser, root_url)
         for mobile in (False, True):
             check_city_picking(browser, root_url, mobile)
             check_city_sites(browser, root_url, mobile)

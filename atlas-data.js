@@ -80,7 +80,7 @@ export const layers = [
   ['hubs','Airports & ports','navigation','#90b3bc',true],
   ['railways','Railways','route','#cba180',false],
   ['rivers','Rivers','waves','#89b6bd',true],
-  ['borders','Province borders','route','#c4b39c',false],
+  ['borders','Provinces','route','#c4b39c',true],
   ['grid','Hex grid','hexagon','#b9c1ad',true]
 ];
 const cityPriority=['1790630','1816670','1796236','1815286','1280737','1529102','1804430','1809858','1791247','1804651','2037013','1814906','2034937','1799962','2036892','1788852','1784658','1805753','1810821','1808926'];

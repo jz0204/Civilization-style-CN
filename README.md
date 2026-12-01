@@ -28,6 +28,12 @@ The static site is written to `dist/`. The second command writes `dist/Shanhe-At
 
 With Python Playwright, Chromium, and the server running, `python3 tests/preview_startup.py --portable dist/Shanhe-Atlas.html` checks both editions inside a sandboxed frame with every additional asset request blocked. It also pauses the HTML response after the map code, exercises the map, and then releases the optional media used by the population layer.
 
+## Provinces on the hex board
+
+The national map paints each hex from its terrain classification. Mountain, forest, farm, and dune pieces sit on those tiles. The **Provinces** layer is on by default. Color bands on shared hex edges show where neighboring tiles have different province owners, and province names sit inside their territories. Ownership uses the province polygon at the center of each national hex. Borders are approximate at this scale. Small regions gain labels as you zoom. The national shore and international boundaries clip the board to the atlas extent.
+
+In city views, surrounding tiles take their color from a WorldCover observation at their center. The selected settlement’s tiles use the land-cover proportions measured across each hex.
+
 ## Geographic scales
 
 | Scale | Measures |
