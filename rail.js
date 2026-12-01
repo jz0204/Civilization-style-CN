@@ -114,6 +114,10 @@ export class RailGuide{
   constructor(node,map,visibility,record){
     this.node=node;this.map=map;this.data=map.data;this.visibility=visibility;this.record=record;
     this.from='xian-north';this.to='hong-kong-west-kowloon';
+    this.token=map.canvas.parentElement.querySelector('.rail-token');
+    this.canTrace=CSS.supports('offset-path','path("M 0 0 L 10 10")');
+    map.motion.addEventListener('change',()=>{if(map.motion.matches)this.clearTrace();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pauseTrace();});
     node.addEventListener('change',e=>{
       if(e.target.id==='route-choice')this.open(e.target.value);
       if(e.target.id==='rail-from'||e.target.id==='rail-to'){
@@ -125,6 +129,7 @@ export class RailGuide{
     node.addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;
       if(b.hasAttribute('data-close-rail'))this.close();
+      else if(b.hasAttribute('data-trace'))this.toggleTrace();
       else if(b.hasAttribute('data-plan'))this.open('planner');
       else if(b.hasAttribute('data-overview'))this.open('network');
       else if(b.dataset.route)this.open(b.dataset.route,b.dataset.station);
@@ -135,7 +140,8 @@ export class RailGuide{
       }else if(b.hasAttribute('data-station-record'))this.record(map.railStation);
     });
   }
-  open(id='network',stopId=null,{fit=true,update=true}={}){
+  open(id='network',stopId=null,{fit=true,update=true,animate=true}={}){
+    this.clearTrace();
     const route=this.data.routes.get(id)||null;
     const station=route?.stations.find(p=>p.id===stopId)||route?.stations[0]||null;
     this.planning=id==='planner';
@@ -144,7 +150,7 @@ export class RailGuide{
     this.map.flags.railways=true;this.node.hidden=false;this.visibility(true);
     if(fit){
       const planned=this.map.travelLegs?.flatMap(leg=>leg.stops.map(id=>this.data.byKey.get('stations:'+id)));
-      this.map.framePlaces(route?.stations||(planned?.length?planned:this.data.places.stations));
+      this.map.framePlaces(route?.stations||(planned?.length?planned:this.data.places.stations),animate);
     }
     if(update)replaceViewParams('atlas',{
       rail:this.planning?'planner':route?.id||'network',stop:stopId&&station?.id===stopId?stopId:null,
@@ -158,14 +164,72 @@ export class RailGuide{
   }
   choose(id){
     const place=this.map.railRoute?.stations.find(p=>p.id===id);if(!place)return;
+    this.clearTrace();
     this.map.railStation=place;setMapParam('stop',id);
-    this.map.revealRailStop(place);this.render();this.map.request();
+    this.map.revealRailStop(place);this.map.signal(place);this.render();this.map.request();
     this.node.querySelector('[aria-current="step"]')?.focus({preventScroll:true});
   }
   close(update=true){
+    this.clearTrace();this.map.signal(null);
     this.node.hidden=true;this.map.travelLegs=null;this.map.railGuideOpen=false;this.map.railRoute=null;this.map.railStation=null;
     if(update)replaceViewParams('atlas',{rail:null,stop:null,from:null,to:null});
     this.visibility(false);this.map.request();
+  }
+  clearTrace(){
+    this.trace?.animation?.cancel();
+    this.trace=null;this.token.hidden=true;
+    this.updateTraceControl();
+  }
+  pauseTrace(){
+    if(this.trace?.animation.playState==='running'){
+      this.trace.animation.pause();this.updateTraceControl();
+    }
+  }
+  positionTrace(){
+    if(!this.trace)return;
+    const path=this.trace.stations.map((station,i)=>{
+      const {x,y}=this.map.screenGeo(station);return (i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2);
+    }).join(' ');
+    if(path!==this.trace.path){
+      this.trace.path=path;this.token.style.offsetPath='path("'+path+'")';
+    }
+  }
+  toggleTrace(){
+    if(!this.canTrace||this.map.motion.matches)return;
+    if(this.trace){
+      const player=this.trace.animation;
+      if(player.playState==='running')this.pauseTrace();
+      else{
+        if(player.playState==='finished')this.map.framePlaces(this.trace.stations);
+        player.play();this.updateTraceControl();
+      }
+      return;
+    }
+    const stops=this.map.travelLegs?.flatMap(leg=>leg.stops)??this.map.railRoute?.stops??[];
+    const stations=stops.filter((id,i)=>i===0||stops[i-1]!==id).map(id=>this.data.byKey.get('stations:'+id));
+    if(stations.length<2)return;
+    this.trace={stations,path:null};
+    this.map.framePlaces(stations);
+    this.positionTrace();this.token.hidden=false;
+    const animation=this.token.animate([{offsetDistance:'0%'},{offsetDistance:'100%'}],
+      {duration:Math.min(14000,Math.max(5000,stations.length*720)),easing:'linear',fill:'forwards'});
+    this.trace.animation=animation;
+    animation.onfinish=()=>this.updateTraceControl();
+    this.updateTraceControl();
+  }
+  updateTraceControl(){
+    const button=this.node.querySelector('[data-trace]');if(!button)return;
+    const state=this.trace?.animation?.playState;
+    const noun=this.planning?'connection':'corridor';
+    button.dataset.state=state||'idle';
+    button.querySelector('span').textContent=state==='running'?'Pause trace':state==='paused'?'Resume trace':state==='finished'?'Replay '+noun:'Trace '+noun;
+    const status=button.nextElementSibling;
+    const stops=this.trace?.stations;
+    status.textContent=!stops?'':state==='finished'?stops.at(-1).name:stops[0].name+' → '+stops.at(-1).name;
+  }
+  traceControl(){
+    if(!this.canTrace)return '';
+    return `<div class="trace-control"><button data-trace><i aria-hidden="true"></i><span>Trace ${this.planning?'connection':'corridor'}</span></button><small></small></div>`;
   }
   render(){
     const routes=[...this.data.routes.values()],route=this.map.railRoute,station=this.map.railStation;
@@ -179,7 +243,7 @@ export class RailGuide{
       const result=legs?.length?`<p class="rail-plan-count">${legs.length} corridor${legs.length===1?'':'s'} · ${legs.length-1} transfer${legs.length===2?'':'s'}</p><ol class="rail-plan-legs">${legs.map((leg,i)=>{
         const r=this.data.routes.get(leg.route);return `<li style="--route:${r.color}"><button data-route="${r.id}" data-station="${leg.stops[0]}">${esc(r.name)} ${icon('chevron-right',12)}</button><span>${esc(find(leg.stops[0]))} → ${esc(find(leg.stops.at(-1)))}</span>${i<legs.length-1?`<small>Change at ${esc(find(leg.stops.at(-1)))}</small>`:''}</li>`;
       }).join('')}</ol>`:`<p>${this.from===this.to?'Origin and destination are the same station.':'No connection in the selected corridors.'}</p>`;
-      this.node.innerHTML=title+`<div class="rail-planner"><button data-overview class="back-to-routes">${icon('arrow-left',12)} All corridors</button><h2>Find a connection</h2><label>From<select id="rail-from">${options(this.from)}</select></label><label>To<select id="rail-to">${options(this.to)}</select></label>${result}<p class="rail-plan-note">Fewest same-station transfers across the nine corridors, then fewest selected stops.</p></div>`+key;
+      this.node.innerHTML=title+`<div class="rail-planner"><button data-overview class="back-to-routes">${icon('arrow-left',12)} All corridors</button><h2>Find a connection</h2><label>From<select id="rail-from">${options(this.from)}</select></label><label>To<select id="rail-to">${options(this.to)}</select></label>${result}${legs?.length?this.traceControl():''}<p class="rail-plan-note">Fewest same-station transfers across the nine corridors, then fewest selected stops.</p></div>`+key;
       return;
     }
     if(!route){
@@ -190,9 +254,9 @@ export class RailGuide{
     this.node.style.setProperty('--route',route.color);
     const index=route.stations.indexOf(station),others=station.routes.filter(id=>id!==route.id);
     this.node.innerHTML=title+select+`<div class="rail-itinerary"><div class="rail-subtitle"><strong lang="zh">${esc(route.zh)}</strong><span>${esc(route.kind)} · ${route.stops.length} selected stops</span></div><p class="rail-description">${esc(route.note)}</p>
-    <ol class="rail-stops" aria-label="Selected stations in travel order">${route.stations.map(p=>`<li class="${p.routes.length>1?'interchange':''}"><button data-stop="${p.id}" ${p===station?'aria-current="step"':''}><i></i><span>${esc(p.name)}</span><small lang="zh">${esc(p.zh)}</small></button></li>`).join('')}</ol>
+    ${this.traceControl()}<ol class="rail-stops" aria-label="Selected stations in travel order">${route.stations.map(p=>`<li class="${p.routes.length>1?'interchange':''}"><button data-stop="${p.id}" ${p===station?'aria-current="step"':''}><i></i><span>${esc(p.name)}</span><small lang="zh">${esc(p.zh)}</small></button></li>`).join('')}</ol>
     <div class="rail-current"><div><strong>${esc(displayName(station))}</strong><button data-station-record aria-label="Station details for ${esc(station.name)}">${icon('book-open',15)}</button></div>
-    ${others.length?`<div class="transfer-list"><span>Transfer here</span>${others.map(id=>{const r=this.data.routes.get(id);return `<button data-route="${id}" data-station="${station.id}" style="--transfer:${r.color}">${esc(r.name)} ↗</button>`;}).join('')}</div>`:''}
+    ${others.length?`<div class="transfer-list"><span>Transfer here</span>${others.map(id=>{const r=this.data.routes.get(id);return `<button data-route="${id}" data-station="${station.id}" style="--transfer:${r.color}">${esc(r.name)} ${icon('chevron-right',10)}</button>`;}).join('')}</div>`:''}
     <div class="rail-steps"><button data-step="-1" aria-label="Previous station" ${index===0?'disabled':''}>${icon('arrow-left',14)}</button><span>Stop ${index+1} of ${route.stops.length}</span><button data-step="1" aria-label="Next station" ${index===route.stops.length-1?'disabled':''}>${icon('arrow-right',14)}</button></div></div></div>`+key;
     const list=this.node.querySelector('.rail-stops'),current=list.querySelector('[aria-current]');
     if(current)list.scrollTop+=current.getBoundingClientRect().top-list.getBoundingClientRect().top-(list.clientHeight-current.offsetHeight)/2;

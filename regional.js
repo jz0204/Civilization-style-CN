@@ -9,6 +9,9 @@ const localArt={
   '1815286':['chengdu','Chengdu’s Anshun Bridge'],
   '1280737':['lhasa','Lhasa’s Potala Palace']
 };
+export function landmarkCities(data){
+  return Object.keys(localArt).map(id=>data.byKey.get('cities:'+id)).filter(Boolean).sort((a,b)=>a.lon-b.lon);
+}
 export function cityIllustration(p){
   const art=p.type==='cities'&&localArt[p.id];
   return art?`<div class="card-art city-illustration" data-art="${art[0]}" role="img" aria-label="Atlas illustration of ${esc(art[1])}"></div>`:'';

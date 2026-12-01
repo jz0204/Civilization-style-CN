@@ -102,6 +102,48 @@ def check_without_script(browser, root):
     context.close()
 
 
+def check_map_controls(browser, root):
+    """New selections supersede a flight, and route playback follows the active view."""
+    page = browser.new_page(viewport={'width': 1350, 'height': 850})
+    page.goto(root)
+    dock = page.locator('#landmark-dock')
+    expect(dock.get_by_role('button')).to_have_count(5)
+    dock.get_by_role('button', name='Fly to Beijing').click()
+    dock.get_by_role('button', name='Fly to Shanghai').click()
+    expect(page.locator('#dossier h2')).to_contain_text('Shanghai')
+    expect(dock.locator('[aria-current="location"]')).to_have_text('Shanghai')
+    expect(page.locator('#status-coords')).to_have_text('31.22° N, 121.46° E')
+
+    page.get_by_role('button', name='Passenger rail atlas', exact=True).click()
+    page.locator('#route-choice').select_option('jinghu')
+    page.get_by_role('button', name='Trace corridor').click()
+    token = page.locator('.rail-token')
+    expect(token).to_be_visible()
+    page.wait_for_function("document.querySelector('.rail-token').getAnimations()[0]?.currentTime > 100")
+    page.get_by_role('button', name='Pause trace').click()
+    expect(page.get_by_role('button', name='Resume trace')).to_be_visible()
+    assert token.evaluate("el => el.getAnimations()[0].playState") == 'paused'
+    page.get_by_role('button', name='Resume trace').click()
+    page.get_by_role('link', name='Gazetteer', exact=True).click()
+    page.get_by_role('link', name='Map explorer', exact=True).click()
+    expect(page.get_by_role('button', name='Resume trace')).to_be_visible()
+    page.get_by_role('button', name='Next station').click()
+    expect(token).to_be_hidden()
+    expect(page.get_by_role('button', name='Trace corridor')).to_be_visible()
+
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.emulate_media(reduced_motion='reduce')
+    expect(page.locator('[data-trace]')).to_be_hidden()
+    page.get_by_role('button', name='Close rail atlas').click()
+    dock.locator('summary').click()
+    dock.get_by_role('button', name='Fly to Lhasa').click()
+    expect(page.locator('#dossier h2')).to_contain_text('Lhasa')
+    expect(dock.locator('summary')).to_be_focused()
+    expect(page.locator('.selection-beacon')).to_be_hidden()
+    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+    page.close()
+
+
 def check_streaming(browser, root):
     page = browser.new_page()
     html = page.request.get(root).body()
@@ -157,7 +199,8 @@ if __name__ == '__main__':
         check(browser, root_url, inline=True)
         check_without_script(browser, root_url)
         check_streaming(browser, root_url)
+        check_map_controls(browser, root_url)
         if args.portable:
             check(browser, root_url, args.portable)
         browser.close()
-    print('Embedded map, rail transfers, navigation, and the script-free terrain map passed.')
+    print('Embedded map, rail transfers and playback, landmark navigation, reduced motion, and script-free terrain passed.')

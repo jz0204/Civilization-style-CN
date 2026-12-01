@@ -2,7 +2,7 @@ import {asset, href, viewRoute, viewAddresses, replaceViewParams, setMapParam, e
 import {AtlasMap, drawCompass} from './map.js';
 import {icon} from './icons.js';
 import {themeById, themeLegend, prepareProfiles, valueText} from './themes.js';
-import {cityIllustration, themeOptions, selectionMetric, regionalDetails, openComparison} from './regional.js';
+import {cityIllustration, landmarkCities, themeOptions, selectionMetric, regionalDetails, openComparison} from './regional.js';
 
 import {pinFor,openPinKey} from './pins.js';
 import {RailGuide,railStationsFor} from './rail.js';
@@ -107,10 +107,25 @@ async function openRecord(p){
   $('#record-modal').showModal();
 }
 function selectPlace(p,updateUrl=true){
+  const changed=chosen?.key!==p?.key;
   chosen=p;map.selected=p;map.request();const node=$atlas('#dossier');node.hidden=!p||Boolean(railGuide&&!railGuide.node.hidden);
+  for(const button of atlasView.querySelectorAll('[data-landmark]')){
+    if(button.dataset.landmark===p?.key)button.setAttribute('aria-current','location');
+    else button.removeAttribute('aria-current');
+  }
+  if(changed)map.signal(updateUrl?p:null);
   if(updateUrl)setMapParam('place',p?.key);
   if(!p)return;
-  node.innerHTML=`<div class="dossier-head"><span>${icon(placeIcon(p),15)}${heading(p)}</span><button class="icon-button" id="close-dossier" title="Close dossier" aria-label="Close dossier">${icon('x',16)}</button></div>${artFor(p)}<div class="dossier-body"><h2>${esc(displayName(p))} <span lang="zh">${esc(p.zh||'')}</span></h2><div class="place-sub">${icon('map-pin',13)}<span>${esc(recordSub(p))}</span></div><div class="stats">${stats(p)}</div>${['cities','sites','plants','mountains'].includes(p.type)?`<p class="pin-caption">${icon('map-pin',12)} ${esc(pinFor(p).label)}</p>`:''}${connectionButton(p)}${selectionMetric(data.analysis,p,map.lens)}<button class="details-button" id="view-record">View ${p.type==='mountains'?'mountain':p.type==='sample'?'cell':p.type==='tile'?'tile':p.type==='cities'?'city':p.type==='sites'?'site':'station'} details ${icon('arrow-right',16)}</button></div>`;
+  node.innerHTML=`<div class="dossier-head"><span>${icon(placeIcon(p),15)}${heading(p)}</span><button class="icon-button" id="close-dossier" title="Close dossier" aria-label="Close dossier">${icon('x',16)}</button></div>
+    <div class="dossier-hero">${artFor(p)}<div class="dossier-caption">
+      <h2>${esc(displayName(p))} <span lang="zh">${esc(p.zh||'')}</span></h2>
+      <div class="place-sub">${icon('map-pin',13)}<span>${esc(recordSub(p))}</span></div>
+    </div></div>
+    <div class="dossier-body"><div class="stats">${stats(p)}</div>
+      ${['cities','sites','plants','mountains'].includes(p.type)?`<p class="pin-caption">${icon('map-pin',12)} ${esc(pinFor(p).label)}</p>`:''}
+      ${connectionButton(p)}${selectionMetric(data.analysis,p,map.lens)}
+      <button class="details-button" id="view-record">View ${p.type==='mountains'?'mountain':p.type==='sample'?'cell':p.type==='tile'?'tile':p.type==='cities'?'city':p.type==='sites'?'site':'station'} details ${icon('arrow-right',16)}</button>
+    </div>`;
   bindStationLink(node);$atlas('#close-dossier').onclick=()=>{selectPlace(null);map.canvas.focus({preventScroll:true});};$atlas('#view-record').onclick=()=>openRecord(p);
 }
 function syncLayers(){
@@ -158,20 +173,38 @@ function shareMap(){
   };
 }
 function makeAtlas(){
+  const cityButtons=landmarkCities(data).map(p=>{
+    const pin=pinFor(p),position=(pin.sprite%4)*100/3+'% '+Math.floor(pin.sprite/4)*100/7+'%';
+    return `<button type="button" data-landmark="${esc(p.key)}" aria-label="Fly to ${esc(p.name)}" title="${esc(p.name)} · ${esc(pin.label)}"><i aria-hidden="true" style="background-position:${position}"></i><span>${esc(p.name)}</span></button>`;
+  }).join('');
   atlasView.innerHTML=`<section class="map-viewport" aria-label="Map explorer"><canvas id="map" tabindex="0" aria-label="Interactive hex map of China. Use arrow keys to pan, plus and minus to zoom, or search for a place."></canvas>
-    <aside id="layer-panel" class="map-panel"><div class="atlas-title"><div class="title-ornament" aria-hidden="true">山河</div><h1>Atlas of China</h1><span lang="zh">中国地理图志</span></div>
+    <div class="selection-beacon" aria-hidden="true" hidden><i></i></div><div class="rail-token" aria-hidden="true" hidden>${icon('train',16)}</div>
+    <aside id="layer-panel" class="map-panel"><div class="atlas-title"><h1>Atlas of China</h1><span lang="zh">中国地理图志</span></div>
     <button class="layer-heading" id="layer-heading" aria-expanded="true" aria-controls="layer-content"><span>${icon('layers',17)} Map layers</span>${icon('chevron-down',16)}</button>
-    <div id="layer-content"><label for="lens" class="lens-label">Map theme</label><div class="view-select">${icon('mountain',17)}<select id="lens" aria-label="Map view">${themeOptions()}</select>${icon('chevron-down',14)}</div><small id="theme-state" role="status" hidden></small><div class="pin-setting"><label for="pin-mode">City pins</label><select id="pin-mode" aria-label="City pin style"><option value="illustrated">Illustrations</option><option value="symbols">Map symbols</option><option value="labels">Names only</option></select><button id="pin-key" title="Map pin key" aria-label="Map pin key">${icon('book-open',14)}</button></div><div class="layer-rows">${layers.map(([key,name,symbol,color,on])=>`<button class="layer-row" data-layer="${key}" role="switch" aria-checked="${on}" aria-label="${name}"><span class="layer-icon" style="color:${color}">${icon(symbol,16)}</span><span>${name}</span><i class="switch"></i></button>`).join('')}</div><button id="explore-rail" class="compare-action rail-action">${icon('train',15)} Passenger rail atlas <span aria-hidden="true">↗</span></button><button id="compare-places" class="compare-action">${icon('globe-2',15)} Compare places <span aria-hidden="true">⇄</span></button></div></aside>
+    <div id="layer-content"><label for="lens" class="lens-label">Map theme</label><div class="view-select">${icon('mountain',17)}<select id="lens" aria-label="Map view">${themeOptions()}</select>${icon('chevron-down',14)}</div><small id="theme-state" role="status" hidden></small><div class="pin-setting"><label for="pin-mode">City pins</label><select id="pin-mode" aria-label="City pin style"><option value="illustrated">Illustrations</option><option value="symbols">Map symbols</option><option value="labels">Names only</option></select><button id="pin-key" title="Map pin key" aria-label="Map pin key">${icon('book-open',14)}</button></div><div class="layer-rows">${layers.map(([key,name,symbol,color,on])=>`<button class="layer-row" data-layer="${key}" role="switch" aria-checked="${on}" aria-label="${name}"><span class="layer-icon" style="color:${color}">${icon(symbol,16)}</span><span>${name}</span><i class="switch"></i></button>`).join('')}</div><button id="explore-rail" class="compare-action rail-action">${icon('train',15)} Passenger rail atlas <span aria-hidden="true">${icon('chevron-right',14)}</span></button><button id="compare-places" class="compare-action">${icon('globe-2',15)} Compare places <span aria-hidden="true">${icon('chevron-right',14)}</span></button></div></aside>
     <div class="nav-tools"><canvas id="compass" aria-label="North is up" role="img"></canvas><div class="zoom-tools"><button id="zoom-in" title="Zoom in" aria-label="Zoom in">${icon('plus',18)}</button><span id="zoom-value">100%</span><button id="zoom-out" title="Zoom out" aria-label="Zoom out">${icon('minus',18)}</button></div><button id="reset" class="reset-view" title="Reset map view" aria-label="Reset map view">${icon('locate-fixed',18)}</button><button id="share-view" class="reset-view" title="Share map view" aria-label="Share map view">${icon('link',17)}</button></div>
     <aside id="rail-card" aria-label="Passenger rail guide" hidden></aside><aside id="dossier" class="map-panel" aria-label="Selected place" aria-live="polite" hidden></aside>
     <aside id="legend" class="map-panel"><button id="legend-toggle" aria-controls="legend-swatches" aria-expanded="true"><span><i class="legend-symbol"></i><span id="legend-title">Terrain key</span></span>${icon('chevron-down',13)}</button><div id="legend-swatches"></div><small id="legend-note" hidden></small></aside>
+    <details id="landmark-dock" class="map-panel"><summary>${icon('landmark',14)}<span>Landmark cities</span>${icon('chevron-down',12)}</summary><div class="landmark-stops" role="group" aria-label="Landmark cities">${cityButtons}</div></details>
     <div id="map-tip" hidden></div>
     </section><footer class="status-bar"><div><span class="live-dot"></span><span>Map explorer</span><i></i><span class="status-coord">${icon('crosshair',12)}<span id="status-coords">34.26° N, 108.93° E</span></span></div><div class="footer-instructions">${icon('hand',13)} Drag to pan <b>·</b> Scroll to zoom</div><div class="scale"><span class="scale-line"></span><span id="scale-text">200 km</span></div></footer>`;
   drawCompass($atlas('#compass'));renderLegend();
   const panel=$atlas('#layer-panel'),button=$atlas('#layer-heading');
+  const dock=$atlas('#landmark-dock'),wideDock=matchMedia('(min-width:1120px) and (min-height:650px)');
+  dock.open=wideDock.matches;
+  wideDock.addEventListener('change',()=>{dock.open=wideDock.matches;});
+  dock.addEventListener('toggle',()=>{if(dock.open&&window.innerWidth<=720)collapse(true);});
+  dock.onclick=e=>{
+    const target=e.target.closest('[data-landmark]');if(!target)return;
+    locateRecord(data.byKey.get(target.dataset.landmark));
+    if(!wideDock.matches){dock.open=false;dock.querySelector('summary').focus({preventScroll:true});}
+  };
   function collapse(on){panel.classList.toggle('collapsed',on);button.setAttribute('aria-expanded',String(!on));$atlas('#layer-content').hidden=on;}
   if(window.innerWidth<=720)collapse(true);
-  button.onclick=()=>collapse(!panel.classList.contains('collapsed'));
+  button.onclick=()=>{
+    collapse(!panel.classList.contains('collapsed'));
+    if(!panel.classList.contains('collapsed')&&!wideDock.matches)dock.open=false;
+  };
   $atlas('#legend-toggle').onclick=e=>{const b=e.currentTarget;const open=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!open));$atlas('#legend-swatches').hidden=open;};
   if(window.innerWidth<720)$atlas('#legend-toggle').click();
   function inspect(p){
@@ -194,6 +227,7 @@ function makeAtlas(){
       if(p)coordsText.textContent=coords(p.lat,p.lon);
     },
     status:({zoom,center,scale})=>{
+      railGuide?.positionTrace();
       const percent=Math.round(zoom*100)+'%',position=coords(center.lat,center.lon);
       if(zoomText.textContent!==percent)zoomText.textContent=percent;
       if(!map.hover&&coordsText.textContent!==position)coordsText.textContent=position;
@@ -205,7 +239,8 @@ function makeAtlas(){
   });
   map.paused=page!=='atlas';
   railGuide=new RailGuide($atlas('#rail-card'),map,on=>{
-    $atlas('#dossier').hidden=on||!chosen;syncLayers();
+    $atlas('#dossier').hidden=on||!chosen;dock.hidden=on;syncLayers();
+    if(on)map.signal(null);
     if(on&&window.innerWidth<=900)collapse(true);
   },openRecord);
   $atlas('#share-view').onclick=shareMap;
@@ -218,7 +253,7 @@ function makeAtlas(){
     setMapParam('pins',map.pinMode);map.request();
   };
   atlasView.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{map.flags[b.dataset.layer]=!map.flags[b.dataset.layer];if(b.dataset.layer==='railways'&&!map.flags.railways)railGuide.close();if(chosen?.type===b.dataset.layer&&!map.flags[b.dataset.layer])selectPlace(null);syncLayers();map.request();});
-  $atlas('#zoom-in').onclick=()=>map.setZoom(map.zoom*1.25);$atlas('#zoom-out').onclick=()=>map.setZoom(map.zoom/1.25);$atlas('#reset').onclick=()=>map.reset();
+  $atlas('#zoom-in').onclick=()=>map.zoomBy(1.25);$atlas('#zoom-out').onclick=()=>map.zoomBy(1/1.25);$atlas('#reset').onclick=()=>map.reset();
   $atlas('#compare-places').onclick=()=>openComparison(data,chosen,locateRecord);
   let themeRequest=0;
   async function changeTheme(id,updateUrl=true){
@@ -236,11 +271,11 @@ function makeAtlas(){
       if(request!==themeRequest)return;
       status.hidden=true;
     }
-    map.lens=id;
+    map.setLens(id,updateUrl);
     if(['energy','fuel','wind_solar'].includes(id))map.flags.plants=true;
     if(['rail','corridor_count'].includes(id))map.flags.railways=true;
     if(id==='natural_heritage')map.flags.sites=true;
-    if(map.zoom>map.maxZoom())map.setZoom(map.maxZoom());
+    if(Math.max(map.zoom,map.flight?.zoom??0)>map.maxZoom())map.setZoom(map.maxZoom());
     syncLayers();renderLegend();if(chosen)selectPlace(chosen,false);
     if(updateUrl)setMapParam('theme',id==='terrain'?null:id);
     map.request();
@@ -264,12 +299,12 @@ function makeAtlas(){
       initial=data.analysis.density.record(Number(detail[1]));
     }
     if(params.get('place')==='none')selectPlace(null,false);
-    else if(initial?.type==='stations'){railGuide.showStation(initial,{fit:true,update:false});}
-    else if(initial){map.flags[initial.type]=true;syncLayers();selectPlace(initial,false);map.locate(initial);}
-    else{map.reset();selectPlace(data.byKey.get('cities:1790630'),false);}
+    else if(initial?.type==='stations'){railGuide.showStation(initial,{fit:true,update:false,animate:false});}
+    else if(initial){map.flags[initial.type]=true;syncLayers();selectPlace(initial,false);map.locate(initial,false);}
+    else{map.reset(false);selectPlace(data.byKey.get('cities:1790630'),false);}
     if(data.byKey.has('stations:'+params.get('from')))railGuide.from=params.get('from');
     if(data.byKey.has('stations:'+params.get('to')))railGuide.to=params.get('to');
-    if(params.has('rail'))railGuide.open(params.get('rail'),params.get('stop'),{fit:true,update:false});
+    if(params.has('rail'))railGuide.open(params.get('rail'),params.get('stop'),{fit:true,update:false,animate:false});
     if(params.has('layers')){
       const enabled=new Set(params.get('layers').split(','));
       for(const [key] of layers)map.flags[key]=enabled.has(key);
@@ -279,6 +314,10 @@ function makeAtlas(){
     map.restoreCamera(params.get('view'));
   };
   return map.init();
+}
+function paperHeading(title,chinese,description){
+  return `<header class="paper-heading"><div class="page-kicker"><a href="${href()}">Atlas</a> / ${title}</div>
+    <h1>${title} <span lang="zh">${chinese}</span></h1><p class="page-deck">${description}</p></header>`;
 }
 function makeGazetteer(params){
   const directory={
@@ -292,7 +331,7 @@ function makeGazetteer(params){
   let category=Object.hasOwn(directory,params.get('category'))?params.get('category'):'cities';
   const requestedPage=Number(params.get('page'));
   let offset=Number.isSafeInteger(requestedPage)&&requestedPage>1?(requestedPage-1)*pageSize:0;
-  paperView.innerHTML=`<div class="paper-page"><div class="sheet"><div class="page-kicker"><a href="${href()}">Atlas</a> / Gazetteer</div><h1>Gazetteer <span lang="zh">地名志</span></h1><p class="page-deck">Find and locate settlements, heritage sites, power stations, rail stations, and sacred mountains.</p><div class="directory-controls"><div class="tabs" role="group" aria-label="Record type">${Object.entries(directory).map(([k,[t]])=>`<button data-cat="${k}">${t}</button>`).join('')}</div><label class="directory-search">${icon('search',16)}<input id="filter-input" aria-label="Filter gazetteer" placeholder="Filter records…"></label></div><div id="directory"></div></div></div>`;
+  paperView.innerHTML=`<div class="paper-page"><div class="sheet">${paperHeading('Gazetteer','地名志','Find and locate settlements, heritage sites, power stations, rail stations, and sacred mountains.')}<div class="directory-controls"><div class="tabs" role="group" aria-label="Record type">${Object.entries(directory).map(([k,[t]])=>`<button data-cat="${k}">${t}</button>`).join('')}</div><label class="directory-search">${icon('search',16)}<input id="filter-input" aria-label="Filter gazetteer" placeholder="Filter records…"></label></div><div id="directory"></div></div></div>`;
   $('#filter-input').value=params.get('q')||'';
   const refresh=(write=false)=>{
     const filter=$('#filter-input').value,q=normalize(filter);
@@ -327,7 +366,7 @@ const citations=[
  ['power','Power stations','WRI Global Power Plant Database','China-coded records include coordinates, primary fuel, and installed capacity in megawatts. The inventory is historical and does not provide current generation or operating status.','World Resources Institute and partners · CC BY 4.0','https://github.com/wri/global-power-plant-database']
 ];
 function makeSources(journeys){
-  paperView.innerHTML=`<div class="paper-page"><div class="sheet"><div class="page-kicker"><a href="${href()}">Atlas</a> / Sources</div><h1>Sources <span lang="zh">图源</span></h1><p class="page-deck">The datasets, artwork, and methods behind the atlas.</p><div class="source-layout"><div class="sources-list">${citations.map(([id,role,name,desc,credit,link])=>`<article id="${id}" class="source-entry"><div class="source-role">${role}</div><h2><a href="${link}" target="_blank" rel="noopener">${name} ${icon('arrow-up-right',17)}</a></h2><p>${desc}</p><small>${credit}</small>${id==='elevation'?`<small><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Upstream elevation credits ↗</a></small>`:''}${id==='hydrography'?`<small><a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/" target="_blank" rel="noopener">Administrative boundaries ↗</a></small>`:''}</article>`).join('')}</div><aside class="method"><h2>Reading the map</h2><p>Each hex spans approximately 89 km across at the standard parallel. Terrain is generalized for national-scale exploration. The local population density theme reveals a finer 0.05° grid with up to 12× zoom.</p><p>Regional economy, patent, and museum themes color provincial boundaries. Climate, crop, resident, and capacity estimates use the surrounding hex. Each legend includes the unit and source period. A missing observation is shown as “No record”.</p><hr><h3>Illustration & type</h3><p>The city miniatures, regional vignettes and terrain pieces are original AI-generated illustrations. Twenty-eight cities use named landmark miniatures. Other regional seats use architectural motifs. Smaller settlements carry local-name seals. They visualize geographic classes and use no source photographs.</p><p>Interface symbols use <a href="https://lucide.dev/license" target="_blank" rel="noopener">Lucide</a>. Interface typography uses <a href="${asset('assets/licenses/Roboto.txt')}">Roboto</a>.</p></aside></div></div></div>`;
+  paperView.innerHTML=`<div class="paper-page"><div class="sheet">${paperHeading('Sources','图源','The datasets, artwork, and methods behind the atlas.')}<div class="source-layout"><div class="sources-list">${citations.map(([id,role,name,desc,credit,link])=>`<article id="${id}" class="source-entry"><div class="source-role">${role}</div><h2><a href="${link}" target="_blank" rel="noopener">${name} ${icon('arrow-up-right',17)}</a></h2><p>${desc}</p><small>${credit}</small>${id==='elevation'?`<small><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Upstream elevation credits ↗</a></small>`:''}${id==='hydrography'?`<small><a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/" target="_blank" rel="noopener">Administrative boundaries ↗</a></small>`:''}</article>`).join('')}</div><aside class="method"><h2>Reading the map</h2><p>Each hex spans approximately 89 km across at the standard parallel. Terrain is generalized for national-scale exploration. The local population density theme reveals a finer 0.05° grid with up to 12× zoom.</p><p>Regional economy, patent, and museum themes color provincial boundaries. Climate, crop, resident, and capacity estimates use the surrounding hex. Each legend includes the unit and source period. A missing observation is shown as “No record”.</p><hr><h3>Illustration & type</h3><p>The city miniatures, regional vignettes and terrain pieces are original AI-generated illustrations. Twenty-eight cities use named landmark miniatures. Other regional seats use architectural motifs. Smaller settlements carry local-name seals. They visualize geographic classes and use no source photographs.</p><p>Interface symbols use <a href="https://lucide.dev/license" target="_blank" rel="noopener">Lucide</a>. The mountain panorama is an original AI-generated illustration. The atlas uses <a href="${asset('assets/licenses/Cinzel.txt')}">Cinzel</a> and <a href="${asset('assets/licenses/Roboto.txt')}">Roboto</a> typefaces.</p></aside></div></div></div>`;
   const group=(node,items)=>document.getElementById(node).insertAdjacentHTML('beforeend',`<div class="source-links">${items.map(([name,url])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join('')}</div>`);
   group('corridors',journeys.routes.map(r=>[r.name,r.source]));
   group('focus',[['Hong Kong land geometry · aknopla','https://github.com/aknopla/hk-terrestrial-geojson/tree/edac2ad82e9465ff80ff4b81edb793c9a98a4439'],['CSDI Portal terms','https://portal.csdi.gov.hk/csdi-webpage/doc/TNC']]);
@@ -369,7 +408,10 @@ async function present(route,focus=false){
   }
   const view=page==='atlas'?atlasView:paperView;
   if(app.firstChild!==view)app.replaceChildren(view);
-  if(map)map.paused=page!=='atlas';
+  if(map){
+    if(page!=='atlas'){map.finishFlight();map.signal(null);map.clearThemeFade();railGuide?.pauseTrace();}
+    map.paused=page!=='atlas';
+  }
   try{
     if(page==='atlas'){
       atlasReady??=loadData().then(facts=>{
@@ -404,7 +446,8 @@ async function present(route,focus=false){
     else window.scrollTo(0,resume?(scrollPositions.get(page)||0):0);
     if(focus){
       const heading=view.querySelector('h1');
-      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+      if(heading?.getClientRects().length){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+      else if(page==='atlas')map.canvas.focus({preventScroll:true});
     }
   }catch(error){if(current())showError(error);}
 }

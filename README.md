@@ -15,6 +15,8 @@ Open `http://localhost:3000/`. The `/gazetteer/` route lists 2,123 settlements, 
 
 The three sections share the same running map. Returning from the Gazetteer or Sources restores your zoom, selected place, open railway route, and layer switches. Gazetteer searches and result pages have their own links. For example, `/gazetteer/?category=stations&q=Beijing` opens the stations matching Beijing.
 
+**Landmark cities** takes you to Lhasa, Chengdu, Xi’an, Beijing, or Shanghai and opens its illustrated dossier. In **Passenger rail atlas**, choose **Trace corridor** or **Trace connection** to follow the selected stations in order. The marker follows the schematic route and its speed is illustrative. You can pause and resume it. With reduced motion enabled, the camera moves immediately and the station list provides step-by-step navigation.
+
 Choose **Share map view** below the zoom controls to copy the current center, zoom, active layers, pin style, selection, and railway itinerary. The offline edition provides a bookmark you can append to a copy of the HTML file.
 
 ```sh
