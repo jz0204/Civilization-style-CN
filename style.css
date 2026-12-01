@@ -592,3 +592,33 @@ th,td{padding:10px 12px;border-bottom:1px solid #d5d5bf}th:first-child,td:first-
 @media(prefers-reduced-motion:reduce){
   .trace-control,.selection-beacon,.rail-token{display:none!important}
 }
+
+.city-return{display:none}
+.in-city .city-return,.open-city{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  background:#203e42;color:#f4ddb0;border:1px solid #ac925e;border-radius:3px;padding:8px 12px;
+}
+.in-city .city-return{position:absolute;z-index:3;top:13px;left:50%;transform:translateX(-50%);font:600 12px var(--inscription);box-shadow:0 2px 6px #28352c38}
+.open-city{width:100%;font-size:12px;margin-top:10px}.open-city span{margin-left:auto;color:#e6c988}
+.city-survey{border-block:1px solid var(--rule);margin:10px 0 6px;padding:8px 0;color:#f1e1ba}
+.city-survey>div{display:flex;align-items:center;justify-content:space-between}
+.city-survey strong{font:600 13px var(--inscription)}
+.city-survey button{width:29px;height:25px;display:grid;place-items:center;border:1px solid #a48752;border-radius:2px}
+.city-survey b,.city-survey small{display:block;text-align:center}
+.city-survey b{font:500 17px var(--serif);margin-top:5px}
+.city-survey small{font-size:10px;color:#cbd1c1;margin-top:3px}
+.in-city .pin-caption,.in-city .local-strip,.in-city .metric-strip{display:none}
+@media(max-width:720px){
+  .in-city #layer-panel{display:none}
+  .in-city .city-return{left:10px;transform:none;top:10px}
+  .open-city,.city-survey{grid-column:1/-1;margin:0}
+  .city-survey{display:grid;grid-template-columns:1.1fr 1fr;column-gap:10px;align-items:center;padding:5px 0}
+  .city-survey b{font-size:14px}.city-survey small{font-size:9px}
+  .in-city .dossier-hero{min-height:53px}
+  .in-city .dossier-caption{padding-top:4px}
+}
+
+.city-survey .city-method{color:#e3c992;grid-column:1/-1}
+#city-cell-places{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;grid-column:1/-1;margin-top:4px}
+#city-cell-places[hidden]{display:none}
+#city-cell-places button{display:inline-block;width:auto;height:auto;padding:2px 5px;font:inherit;font-size:11px;color:#eed7a7}

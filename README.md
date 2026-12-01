@@ -33,6 +33,7 @@ With Python Playwright, Chromium, and the server running, `python3 tests/preview
 | Scale | Measures |
 | --- | --- |
 | Population cell | Residents per square kilometre in 2020 at 0.05° spacing, about 5.6 km north to south. Zoom up to 12× and select a cell to inspect it. |
+| City footprint | Click a city to zoom into a connected group of hexes. GeoNames population sets its size, from 3 to 52 cells in this edition. Growth favors nearby land with higher WorldPop density. Each cell shows its center coordinates, the 2020 density sample, and any other gazetteer places mapped inside. Building illustrations and modeled footprints are schematic. Related city and district records can overlap. Share a selected hex or use Escape to return to the previous map view. |
 | National hex grid | Elevation, land cover, annual temperature and precipitation, modeled rice/wheat/maize production, population, mapped rail length, heritage sites, and power capacity or leading fuel. The 5,494-cell source grid extends beyond the national outline. Theme colors, terrain art, railways and selectable ground are clipped to the Natural Earth 1:10 million China and Macao outlines and the Hong Kong Lands Department land geometry. Neighboring land and sea remain neutral. Border hex values retain the source cell’s full footprint. Each spans roughly 89 km at the standard parallel. |
 | Province | Regional GDP, per-capita GDP, secondary and tertiary shares, domestic invention patent grants, and state-owned museum institutions. The 2024 yearbook tables cover 31 mainland provincial-level areas. |
 | Named place | Coordinates and catalogue attributes from GeoNames, UNESCO, or WRI. Each record identifies the surrounding hex and province separately. |
@@ -57,7 +58,7 @@ The browser reads the processed assets in `data/`. To rebuild them, use Python 3
 
 1. Run `/usr/bin/python3 scripts/build_atlas.py /path/to/cache`. It caches source catalogues, vector archives, ESA WorldCover overviews, and Mapzen Terrain Tiles. Rebuilds reuse existing inputs.
 2. Save the five thematic inputs below under the indicated filenames in the same cache directory. Keep the source archives zipped.
-3. Run `/usr/bin/python3 scripts/build_themes.py /path/to/cache`, then rebuild the site or the portable edition.
+3. Run `/usr/bin/python3 scripts/build_themes.py /path/to/cache`, then run `/usr/bin/python3 scripts/build_city_hexes.py` to regenerate city footprints from the bundled sources. Rebuild the site or the portable edition.
 
 | Cache filename | Input |
 | --- | --- |

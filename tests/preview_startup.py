@@ -1,9 +1,11 @@
 """Check startup inside a sandboxed preview that permits only HTML navigations."""
 import argparse
+import json
+import math
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -44,6 +46,12 @@ def check(browser, root, portable=None, inline=False):
     expect(frame.locator('#lens option')).to_have_count(26)
     app_frame = next(child for child in page.frames if child.parent_frame)
     assert app_frame.evaluate('self.origin') == 'null'
+    frame.get_by_role('button', name='Explore city footprint').click()
+    expect(frame.locator('#city-cell-number')).to_contain_text('Hex 1 of')
+    frame.get_by_role('button', name='Next city hex').click()
+    expect(frame.locator('#city-cell-number')).to_contain_text('Hex 2 of')
+    frame.get_by_role('button', name='Return to atlas').click()
+    expect(frame.locator('#open-city')).to_be_visible()
     for theme in ('density', 'terrain'):
         frame.locator('#lens').select_option(theme)
         expect(frame.locator('#theme-state')).to_be_hidden()
@@ -144,6 +152,69 @@ def check_map_controls(browser, root):
     page.close()
 
 
+def check_city_picking(browser, root, mobile):
+    viewport = {'width': 390, 'height': 844} if mobile else {'width': 1440, 'height': 900}
+    page = browser.new_page(viewport=viewport, has_touch=mobile, is_mobile=mobile, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(root)
+    map_canvas = page.locator('#map')
+    expect(page.locator('#open-city')).to_be_visible()
+    data_dir = Path(__file__).resolve().parents[1] / 'data'
+    grid = json.loads((data_dir/'grid.json').read_text())
+    footprints = json.loads((data_dir/'city-hexes.json').read_text())
+    city = next(p for p in json.loads((data_dir/'places.json').read_text())['cities'] if p['id']=='1790630')
+    cells = footprints['cities'][city['id']]
+    radius = footprints['radius']
+    box = map_canvas.bounding_box()
+    width, height = round(box['width']), round(box['height'])
+    base = max(12,min((width-205)/51,(height-45)/36.5)) if width>900 else max(width/51,height/32,21)
+
+    def bookmark():
+        page.get_by_role('button', name='Share map view').click()
+        link = page.locator('#view-link').input_value()
+        page.get_by_role('button', name='Close share dialog').click()
+        return link
+
+    def camera(link):
+        return [float(v) for v in parse_qs(urlsplit(link).query)['view'][0].split(',')]
+
+    def click_geo(camera_position, lon, lat):
+        cx,cy,zoom = camera_position
+        x = box['x']+width/2+(lon-cx)*grid['aspect']*base*zoom
+        y = box['y']+height/2+(cy-lat)*base*zoom
+        if mobile:
+            page.touchscreen.tap(x,y)
+        else:
+            page.mouse.click(x,y)
+
+    previous = camera(bookmark())
+    click_geo(previous, city['lon'], city['lat'])
+    expect(page.locator('#city-cell-number')).to_have_text(f'Hex 1 of {len(cells)}')
+    focused = camera(bookmark())
+    assert focused[2]>previous[2]*10
+    q,r,density = cells[1]
+    click_geo(focused, grid['bounds'][0]+math.sqrt(3)*radius*(q+r/2)/grid['aspect'],grid['bounds'][3]-1.5*radius*r)
+    expect(page.locator('#city-cell-number')).to_have_text(f'Hex 2 of {len(cells)}')
+    expect(page.locator('#city-cell-density')).to_have_text(f'{density:,} people/km²')
+    link = bookmark()
+    assert parse_qs(urlsplit(link).query)['hex']==['1']
+    page.go_back()
+    expect(page.locator('#open-city')).to_be_visible()
+    assert camera(bookmark())==previous
+    page.go_forward()
+    expect(page.locator('#city-cell-number')).to_have_text(f'Hex 2 of {len(cells)}')
+    page.keyboard.press('Escape')
+    expect(page.locator('#open-city')).to_be_visible()
+    page.goto(link)
+    expect(page.locator('#city-cell-number')).to_have_text(f'Hex 2 of {len(cells)}')
+    expect(page.locator('#city-cell-density')).to_have_text(f'{density:,} people/km²')
+    page.get_by_role('button', name='Return to atlas').click()
+    expect(page.locator('#open-city')).to_be_visible()
+    assert not errors,errors
+    page.close()
+
+
 def check_streaming(browser, root):
     page = browser.new_page()
     html = page.request.get(root).body()
@@ -200,7 +271,9 @@ if __name__ == '__main__':
         check_without_script(browser, root_url)
         check_streaming(browser, root_url)
         check_map_controls(browser, root_url)
+        for mobile in (False, True):
+            check_city_picking(browser, root_url, mobile)
         if args.portable:
             check(browser, root_url, args.portable)
         browser.close()
-    print('Embedded map, rail transfers and playback, landmark navigation, reduced motion, and script-free terrain passed.')
+    print('Embedded map, rail transfers and playback, city footprints, mouse and touch picking, landmark navigation, reduced motion, and script-free terrain passed.')

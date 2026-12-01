@@ -120,8 +120,8 @@ export function loadPlaces(){
   }).catch(error=>{catalogue=null;throw error;});
 }
 export async function loadData(withLinework=true){
-  const [catalog,grid,profiles,lines,cartography]=await Promise.all([loadPlaces(),resource('grid'),resource('profiles'),withLinework?resource('lines'):null,withLinework?resource('cartography'):null]);
-  return {...catalog,grid,profiles,lines,cartography};
+  const [catalog,grid,profiles,lines,cartography,cityHexes]=await Promise.all([loadPlaces(),resource('grid'),resource('profiles'),withLinework?resource('lines'):null,withLinework?resource('cartography'):null,withLinework?resource('city-hexes'):null]);
+  return {...catalog,grid,profiles,lines,cartography,cityHexes};
 }
 export function candidates(data,query='',limit=10){
   const q=normalize(query);

@@ -12,7 +12,7 @@ const cache=new Map();
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 const args=process.argv.slice(2);
 const port=Number((args.includes('--port')&&args[args.indexOf('--port')+1])||process.env.PORT||3000);
-const publicFiles=new Set(['index.html','style.css','app.js','map.js','regional.js','themes.js','icons.js','atlas-data.js','pins.js','rail.js']);
+const publicFiles=new Set(['index.html','style.css','app.js','map.js','regional.js','city-hexes.js','themes.js','icons.js','atlas-data.js','pins.js','rail.js']);
 const publicDirectories=new Set(['assets','data','sources','gazetteer']);
 
 function encodingFor(header=''){
