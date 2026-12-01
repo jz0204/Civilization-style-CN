@@ -1,3 +1,4 @@
+import {miniature as drawSite,siteKinds} from './city-sites.js';
 import {readyAsset} from './atlas-data.js';
 // Pointy-top axial grid. The generator uses the same projection as the national map.
 const ROOT3=Math.sqrt(3);
@@ -49,10 +50,6 @@ export class CityCoverTiles{
     this.available=new Set(tiles.map(([west,south])=>west+','+south));
     this.cache=new Map();
   }
-  hasImageAt(map,cell){
-    const {lon,lat}=map.inverse(cell.x,cell.y);
-    return Boolean(this.cache.get(3*Math.floor(lon/3)+','+3*Math.floor(lat/3))?.image);
-  }
   image(key,map){
     if(this.cache.has(key))return this.cache.get(key).image;
     const entry={image:null};this.cache.set(key,entry);
@@ -97,6 +94,16 @@ export class CityHexes{
       this.placeIndex.get(key).push(p);
     }
   }
+  indexSites(sites,project){
+    const index=new Map(),priority=['airport','heritage','port','rail','temple','museum','university','garden','park'];
+    const rank=site=>{const n=priority.indexOf(site.kind);return n<0?priority.length:n;};
+    for(const site of [...sites].sort((a,b)=>rank(a)-rank(b))){
+      const point=project(site.lon,site.lat),key=axialKey(point.x,point.y,this.radius);
+      if(!index.has(key))index.set(key,[]);
+      index.get(key).push(site);
+    }
+    return index;
+  }
   places(cell){return this.placeIndex.get(cell.q+','+cell.r)||[];}
   cells(city){
     if(!this.cache.has(city.id)){
@@ -139,7 +146,7 @@ export class CityHexes{
   draw(ctx,map,city,{miniature=false,selected=-1}={}){
     const cells=this.cells(city);if(!cells.length)return;
     const origin=map.screenGeo(city);
-    const radius=miniature?Math.max(3.4,this.radius*map.scale):this.radius*map.scale;
+    const radius=miniature?Math.max(map.selected?.key===city.key?6:4,this.radius*map.scale):this.radius*map.scale;
     const magnification=radius/this.radius;
     const core=cells[0];
     const locations=cells.map(cell=>miniature?
@@ -153,16 +160,47 @@ export class CityHexes{
       const cover=!miniature&&map.cityCover?.cells[cell.q+','+cell.r];
       hexagon(ctx,x,y,radius);
       ctx.fillStyle=cell.density==null?'#b9b9a9':stone[band];
+      let dominant;
       if(cover){
-        if(map.cityCover.bitmap||map.coverTiles.hasImageAt(map,cell))ctx.globalAlpha=cover.samples[50] ? .14 : 0;
-        else{
-          const [dominant]=Object.entries(cover.samples).sort((a,b)=>b[1]-a[1])[0];
-          ctx.fillStyle=map.cityCover.classes[dominant][1];
-        }
+        [dominant]=Object.entries(cover.samples).sort((a,b)=>b[1]-a[1])[0];
+        ctx.fillStyle=map.cityCover.classes[dominant][1];
+        ctx.globalAlpha=.78;
       }
       ctx.fill();ctx.globalAlpha=1;
-      ctx.strokeStyle=miniature?'#786343':'#736345';ctx.lineWidth=miniature?.55:1.15;ctx.stroke();
-      if(!miniature&&radius>=11&&cell.density!=null&&band<=1&&(!cover||cover.buildings[0])){
+      if(!miniature){
+        // A light upper bevel and a shaded lower edge make each board tile legible.
+        const bevel=ctx.createLinearGradient(x,y-radius,x,y+radius);
+        bevel.addColorStop(0,'#fff3c24d');bevel.addColorStop(.48,'#fff3c20a');bevel.addColorStop(1,'#5c492a30');
+        ctx.fillStyle=bevel;ctx.fill();
+      }
+      ctx.strokeStyle=miniature?'#786343':'#726548';ctx.lineWidth=miniature?.55:1.2;ctx.stroke();
+      if(dominant==='50'&&radius>=18){
+        // Paved blocks are schematic ground art, using the same perspective as the buildings.
+        ctx.save();ctx.clip();ctx.translate(x,y);ctx.scale(radius,radius);
+        ctx.strokeStyle='#e5cda1';ctx.lineWidth=.047;ctx.beginPath();
+        for(const offset of [-.58,.04,.65]){
+          ctx.moveTo(-1.1,offset+.53);ctx.lineTo(1.1,offset-.53);
+          ctx.moveTo(-1.1,offset-.53);ctx.lineTo(1.1,offset+.53);
+        }
+        ctx.stroke();ctx.restore();
+      }
+      const board=!miniature&&(!map.citySiteView||map.citySiteView==='list');
+      const district=board&&map.featureForHex(cell);
+      const relief=dominant==='10'?map.art.forest:dominant==='40'?map.art.farmland:null;
+      if(board&&cell.index===0){
+        // The city landmark is drawn above the board in the map's final pass.
+      }else if(district&&radius>=11){
+        const kind=siteKinds[district.kind];
+        if(map.pinMode==='illustrated')drawSite(ctx,kind.art||district.kind,x,y-radius*.04,radius*1.55);
+        else if(map.pinMode==='symbols')map.symbol(ctx,kind,x,y,radius*.86,'round');
+        else{
+          ctx.fillStyle='#3f4538';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.font='600 12px Georgia,serif';ctx.fillText(kind.label,x,y,radius*1.5);
+        }
+      }else if(board&&relief&&radius>=11){
+        const width=radius*1.48,height=Math.min(radius*1.35,width*relief.height/relief.width);
+        ctx.drawImage(relief,x-width/2,y-height*.61,width,height);
+      }else if(!miniature&&radius>=11&&cell.density!=null&&band<=1&&(!cover||cover.buildings[0])){
         const width=radius*(band?1.42:1.06),height=width*map.art.town.height/map.art.town.width;
         ctx.drawImage(map.art.town,x-width/2,y-height*.64,width,height);
       }else if(!miniature&&radius>=11&&cell.density!=null&&band>=2){
@@ -172,10 +210,12 @@ export class CityHexes{
           const choice=(n+seed)%4;
           if(choice>=count||(cover&&!cover.buildings[n+1]))continue;
           const [dx,dy]=positions[n],variant=(seed+n*3)%4;
-          const tall=band>=2&&(seed+n)%3!==0;
-          const size=radius*(.14+(variant%2)*.035);
+          const tall=(seed+n)%4!==0;
+          const size=radius*(.15+(variant%2)*.035);
           const height=radius*(tall?.26+(seed*(n+1)%11)*.026:.12+variant*.024);
-          building(ctx,x+dx*radius,y+dy*radius,size,height,variant,tall);
+          const bx=x+dx*radius,by=y+dy*radius;
+          building(ctx,bx-size*.58,by-size*.30,size*.78,height*.63,(variant+1)%4,false);
+          building(ctx,bx+size*.45,by+size*.18,size,height,variant,tall);
         }
       }
       if(!miniature&&cell.edges.length){

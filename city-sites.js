@@ -46,7 +46,7 @@ export function siteDirectory(sites,selection,city,localKm){
         '<button type="button" data-city-site="'+esc(destination.id)+'">Locate '+esc(destination.short)+' →</button></div>';
     }).join('');
     const rail=site.corridor?'<button class="site-back" type="button" data-rail-hub="'+esc(site.id)+'">Explore rail corridors →</button>':'';
-    return '<button type="button" class="site-back" data-city-site="all">‹ All city sites</button>'+
+    return '<button type="button" class="site-back" data-city-site="list">‹ All city sites</button>'+
       '<div class="site-description" aria-live="polite"><small>'+esc(kind.label)+'</small><h3>'+esc(site.name)+'</h3>'+
       (site.zh?'<span lang="zh">'+esc(site.zh)+'</span>':'')+(site.note?'<p>'+esc(site.note)+'</p>':'')+
       '<p>'+distanceLabel(distanceKm(city,site))+' from the '+esc(city.name)+' city point</p><footer>'+esc(coords(site.lat,site.lon))+
@@ -60,7 +60,8 @@ export function siteDirectory(sites,selection,city,localKm){
   }).join('');
   const near=entries.filter(e=>e.distance<=localKm),regional=entries.filter(e=>e.distance>localKm);
   const message=near.length?'':'<p class="site-range">No cataloged sites within '+localKm+' km.</p>';
-  return '<h3>City sites <small>'+sites.length+'</small></h3>'+message+'<div class="city-site-list">'+
+  const extentButton=selection==='all'?'<button class="site-back" data-city-site="list">View city hexes</button>':'<button class="site-back" data-city-site="all">Show all sites on map →</button>';
+  return '<h3>City sites <small>'+sites.length+'</small></h3>'+extentButton+message+'<div class="city-site-list">'+
     section(near,'Within '+localKm+' km')+section(regional,'Farther from '+esc(city.name))+'</div>';
 }
 
@@ -132,7 +133,7 @@ const scenery={
   ]
 };
 const miniatureCache=new Map();
-function miniature(ctx,kind,x,y,width){
+export function miniature(ctx,kind,x,y,width){
   if(!miniatureCache.has(kind)){
     const tile=document.createElement('canvas');tile.width=100;tile.height=72;
     const paint=tile.getContext('2d');paint.scale(2,2);paint.lineJoin='round';paint.lineWidth=.55;
@@ -148,7 +149,7 @@ export function drawCitySites(ctx,map,occupied){
   const sites=map.citySites.get(map.cityFocus.id);
   if(!sites)return;
   const hits=[];
-  const ordered=sites.filter(p=>p.id===map.citySiteView).concat(sites.filter(p=>p.id!==map.citySiteView));
+  const ordered=map.citySiteView==='all'?sites:sites.filter(p=>p.id===map.citySiteView);
   ctx.save();ctx.font='600 12px Georgia,serif';ctx.textBaseline='middle';
   for(const place of ordered){
     if(!map.flags.hubs&&['airport','port','harbor','wharf'].includes(place.kind)&&place.id!==map.citySiteView)continue;

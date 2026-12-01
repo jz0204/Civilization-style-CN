@@ -648,3 +648,12 @@ th,td{padding:10px 12px;border-bottom:1px solid #d5d5bf}th:first-child,td:first-
 .city-site-list strong{text-wrap:pretty;min-width:0}
 .city-site-list small{flex:none;text-align:right}
 .site-range{font-size:12px;margin:5px 0;color:#e1dac5}
+
+#city-cell-title{grid-column:1/-1;margin:7px 0 2px;text-align:center;font:600 18px var(--serif);color:#f4dfb0}
+@media(max-width:720px){#city-cell-title{font-size:16px;margin:2px 0}}
+
+@media(max-width:720px){
+  .in-city .city-return{min-height:35px;width:131px;padding-inline:4px;font-size:10px}
+  .in-city #landmark-dock,.in-city #landmark-dock:not([open]){left:149px}
+  .in-city #landmark-dock[open] .landmark-stops{left:-139px}
+}

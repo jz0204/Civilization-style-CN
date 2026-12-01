@@ -121,7 +121,8 @@ def check_map_controls(browser, root):
     dock.get_by_role('button', name='Fly to Shanghai').click()
     expect(page.locator('#dossier h2')).to_contain_text('Shanghai')
     expect(dock.locator('[aria-current="location"]')).to_have_text('Shanghai')
-    expect(page.locator('#status-coords')).to_have_text('31.22° N, 121.46° E')
+    expect(page.locator('#city-cell-title')).to_contain_text('Shanghai · City center')
+    expect(page.locator('#city-cell-number')).to_have_text('Hex 1 of 52')
 
     page.get_by_role('button', name='Passenger rail atlas', exact=True).click()
     page.locator('#route-choice').select_option('jinghu')
@@ -190,6 +191,25 @@ def check_city_picking(browser, root, mobile):
             page.mouse.click(x,y)
 
     previous = camera(bookmark())
+    if not mobile:
+        # Miniatures on the national board are enlarged around the city point.
+        cx,cy,zoom=previous
+        x=box['x']+width/2+(city['lon']-cx)*grid['aspect']*base*zoom
+        y=box['y']+height/2+(cy-city['lat'])*base*zoom
+        q0,r0,_=cells[0]
+        for index,(q,r,_) in reversed(list(enumerate(cells[1:],1))):
+            mx=x+math.sqrt(3)*6*((q-q0)+(r-r0)/2)
+            my=y+1.5*6*(r-r0)
+            page.mouse.move(mx,my)
+            tip=page.locator('#map-tip')
+            if tip.is_visible() and tip.inner_text().endswith(' · Hex '+str(index+1)):
+                page.mouse.click(mx,my)
+                expect(page.locator('#city-cell-number')).to_have_text(f'Hex {index+1} of {len(cells)}')
+                page.keyboard.press('Escape')
+                expect(page.locator('#open-city')).to_be_visible()
+                break
+        else:
+            raise AssertionError('No exposed city footprint tile responded on the national board')
     click_geo(previous, city['lon'], city['lat'])
     expect(page.locator('#city-cell-number')).to_have_text(f'Hex 1 of {len(cells)}')
     focused = camera(bookmark())
@@ -221,8 +241,11 @@ def check_city_sites(browser, root, mobile):
     page = browser.new_page(viewport=size, has_touch=mobile, is_mobile=mobile, reduced_motion='reduce')
     page.goto(root+'?place=cities:1796236&cityview=1')
     expect(page.locator('#city-cell-cover')).to_contain_text('WorldCover 2021')
+    board_zoom=page.locator('#zoom-value').inner_text()
     page.get_by_role('button',name='Explore city sites').click()
+    expect(page.locator('#zoom-value')).to_have_text(board_zoom)
     expect(page.locator('.city-site-list button')).to_have_count(10)
+    page.get_by_role('button',name='Show all sites on map').click()
     page.get_by_role('button',name='Share map view').click()
     link = page.locator('#view-link').input_value()
     page.get_by_role('button',name='Close share dialog').click()
