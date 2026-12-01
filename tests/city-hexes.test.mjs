@@ -49,3 +49,24 @@ test('pointer picking follows pointy hex edges at both overview and city scales'
     assert.equal(cityHexHit([hit],20+radius,30),null);
   }
 });
+
+test('Shanghai land cover and sites use the same coordinate system as the city grid',()=>{
+  const group=data('city-sites')['1796236'],cover=data('shanghai-land-cover');
+  const {bounds:[west,,,north],aspect}=data('grid');
+  const model=new CityHexes(dataset,group.places,(lon,lat)=>({x:(lon-west)*aspect,y:north-lat}));
+  const cells=model.cells({id:'1796236'});
+  const inside=new Set(cells.flatMap(cell=>model.places(cell).map(p=>p.id)));
+  assert.ok(inside.has('century-park'));
+  assert.ok(!inside.has('pvg')&&!inside.has('yangshan'));
+  assert.equal(Object.keys(cover.cells).length,cells.length);
+  for(const cell of cells){
+    const land=cover.cells[cell.q+','+cell.r];
+    assert.equal(land.buildings.length,5);
+    assert.ok(Object.entries(land.samples).every(([code,count])=>cover.classes[code]&&count>0));
+  }
+  for(const site of group.places){
+    assert.ok(site.lon>=cover.bounds[0]&&site.lon<=cover.bounds[2]);
+    assert.ok(site.lat>=cover.bounds[1]&&site.lat<=cover.bounds[3]);
+    assert.ok(new URL(site.source).protocol==='https:');
+  }
+});

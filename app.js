@@ -1,3 +1,4 @@
+import {siteDirectory,siteKinds} from './city-sites.js';
 import {asset, href, viewRoute, viewAddresses, replaceViewParams, setMapParam, escapeHTML as esc, number, compact, coords, terrains, palette, layers, loadData, loadPlaces, loadJourneys, candidates, normalize, displayName, placeKind, placeSource, placeIcon, tileRecord, cityRole} from './atlas-data.js';
 import {AtlasMap, drawCompass} from './map.js';
 import {icon} from './icons.js';
@@ -35,9 +36,9 @@ async function openSearch(){
 }
 function showResults(){
   const query=$('#search-input').value;
-  searchHits=data?candidates(data,query):[];
+  searchHits=data?candidates(data,query,10,true):[];
   $('#results').innerHTML=`<div class="result-heading">${query?'Search results':'Suggested places'}</div>`+
-    (searchHits.length?searchHits.map((p,i)=>`<button class="result ${i===searchIndex?'highlight':''}" data-index="${i}"><span class="result-icon">${icon(placeIcon(p),17)}</span><span><strong>${esc(displayName(p))}</strong><small>${esc(p.province||placeKind(p))}</small></span><span class="result-tail">${esc(p.zh||'') || icon('arrow-up-right',14)}</span></button>`).join(''):`<p class="empty">${data?'No places match this search. Try a shorter name.':'Loading atlas records…'}</p>`);
+    (searchHits.length?searchHits.map((p,i)=>`<button class="result ${i===searchIndex?'highlight':''}" data-index="${i}"><span class="result-icon">${icon(placeIcon(p),17)}</span><span><strong>${esc(displayName(p))}</strong><small>${esc(p.type==='citysite'?siteKinds[p.kind].label+' · '+data.byKey.get('cities:'+p.cityId).name:p.province||placeKind(p))}</small></span><span class="result-tail">${esc(p.zh||'') || icon('arrow-up-right',14)}</span></button>`).join(''):`<p class="empty">${data?'No places match this search. Try a shorter name.':'Loading atlas records…'}</p>`);
 }
 $('#search-input').oninput=()=>{searchIndex=0;showResults();};
 $('#search-input').onkeydown=e=>{
@@ -49,11 +50,11 @@ $('#results').onclick=e=>{const row=e.target.closest('button[data-index]');if(ro
 let cityReturnCamera;
 function leaveCity(update=true){
   if(!map?.cityFocus)return;
-  map.cityFocus=null;map.cityCell=0;map.cityHits=[];
+  map.cityFocus=null;map.citySiteView=null;map.cityCell=0;map.cityHits=[];
   atlasView.classList.remove('in-city');
   if(cityReturnCamera)map.restoreCamera(cityReturnCamera);else map.reset(false);
   cityReturnCamera=null;
-  if(update)replaceViewParams('atlas',{cityview:null,hex:null,view:map.cameraParam()});
+  if(update)replaceViewParams('atlas',{cityview:null,hex:null,site:null,view:map.cameraParam()});
   renderLegend();
 }
 function returnToAtlas(){
@@ -73,9 +74,39 @@ function enterCity(city,{update=true,animate=true,hex=0}={}){
   }
   map.flags.cities=true;syncLayers();
   map.cityCell=Number.isInteger(hex)&&hex>=0&&hex<cells.length?hex:0;
-  map.focusCity(city,animate);
+  map.citySiteView=null;map.focusCity(city,animate);
   atlasView.classList.add('in-city');selectPlace(city,false);renderLegend();
-  if(update)replaceViewParams('atlas',{place:city.key,cityview:'1',hex:map.cityCell||null,view:null});
+  if(update)replaceViewParams('atlas',{place:city.key,cityview:'1',hex:map.cityCell||null,site:null,view:null});
+}
+function renderCitySites(){
+  const panel=$atlas('#city-sites-panel');
+  if(!panel)return;
+  const id=map.citySiteView;
+  panel.hidden=!id;
+  $atlas('#dossier .dossier-body').hidden=Boolean(id);
+  if(!id)return;
+  panel.innerHTML=siteDirectory(map.citySites.get(map.cityFocus.id),id)+
+    '<button type="button" class="site-return" data-city-site="">Return to city hexes</button>';
+  panel.onclick=event=>{
+    const station=event.target.closest('[data-rail-hub]');
+    if(station){locateRecord(data.byKey.get('stations:'+station.dataset.railHub));return;}
+    const button=event.target.closest('[data-city-site]');
+    if(button)setCitySiteView(button.dataset.citySite||null,{focus:true});
+  };
+}
+function setCitySiteView(id,{update=true,animate=true,frame=true,focus=false}={}){
+  const sites=map.citySites.get(map.cityFocus?.id);
+  if(!sites||id&&id!=='all'&&!sites.some(p=>p.id===id))return;
+  map.citySiteView=id;renderCitySites();
+  if(frame){
+    if(id)map.frameCitySite(id,animate);else map.focusCity(map.cityFocus,animate);
+  }
+  map.request();
+  if(update)replaceViewParams('atlas',{site:id,view:null});
+  if(focus){
+    const target=id?$atlas('#city-sites-panel button'):$atlas('#explore-city-sites');
+    target?.focus({preventScroll:true});
+  }
 }
 function inspectCityHex(index,update=true){
   const cells=map.cityHexes.cells(map.cityFocus),cell=cells[index];
@@ -85,12 +116,22 @@ function inspectCityHex(index,update=true){
   $atlas('#city-cell-number').textContent='Hex '+(index+1)+' of '+cells.length;
   $atlas('#city-cell-density').textContent=cell.density==null?'No density sample':number(cell.density)+' people/km²';
   $atlas('#city-cell-coords').textContent=coords(point.lat,point.lon);
+  const cover=map.cityCover,land=cover?.cells[cell.q+','+cell.r];
+  const surface=$atlas('#city-cell-cover');
+  if(surface){
+    surface.hidden=!land;
+    if(land){
+      const values=Object.entries(land.samples).sort((a,b)=>b[1]-a[1]);
+      const total=values.reduce((n,v)=>n+v[1],0);
+      surface.textContent=values.slice(0,3).map(([code,n])=>cover.classes[code][0]+' '+Math.round(100*n/total)+'%').join(' · ')+' · WorldCover 2021';
+    }
+  }
   const places=$atlas('#city-cell-places');
-  const records=map.cityHexes.places(cell).filter(p=>p.key!==map.cityFocus.key);
+  const records=map.cityHexes.places(cell).filter(p=>p.key!==map.cityFocus.key&&(p.type!=='citysite'||p.cityId===map.cityFocus.id));
   places.hidden=!records.length;
   places.replaceChildren(...records.map(p=>{
     const button=document.createElement('button');
-    button.type='button';button.textContent=displayName(p);button.title=placeKind(p);button.onclick=()=>openRecord(p);
+    button.type='button';button.textContent=displayName(p);button.title=p.type==='citysite'?siteKinds[p.kind].label:placeKind(p);button.onclick=()=>p.type==='citysite'?setCitySiteView(p.id,{focus:true}):openRecord(p);
     return button;
   }));
   if(update)setMapParam('hex',index||null);
@@ -101,6 +142,13 @@ document.addEventListener('keydown',event=>{
   }
 });
 function locateRecord(p){
+  if(p.type==='citysite'){
+    const city=data.byKey.get('cities:'+p.cityId);
+    if(page!=='atlas'||!map){navigate(href('','?'+new URLSearchParams({place:city.key,cityview:'1',site:p.id})));return;}
+    if(railGuide&&!railGuide.node.hidden)railGuide.close();
+    if(map.cityFocus!==city)enterCity(city,{animate:false});
+    setCitySiteView(p.id);return;
+  }
   if(page==='atlas'&&map){
     if(p.type==='stations'){railGuide.showStation(p);return;}
     if(railGuide&&!railGuide.node.hidden)railGuide.close();
@@ -176,8 +224,10 @@ function selectPlace(p,updateUrl=true){
       <h2>${esc(displayName(p))} <span lang="zh">${esc(p.zh||'')}</span></h2>
       <div class="place-sub">${icon('map-pin',13)}<span>${esc(recordSub(p))}</span></div>
     </div></div>
+    ${map.cityFocus&&map.citySites.has(p.id)?'<section id="city-sites-panel" hidden aria-label="City site directory"></section>':''}
     <div class="dossier-body"><div class="stats">${stats(p)}</div>
-      ${p.type==='cities'?(map.cityFocus?`<section class="city-survey" aria-label="City hex details"><div><button id="prev-city-hex" aria-label="Previous city hex">${icon('arrow-left',14)}</button><strong id="city-cell-number" aria-live="polite"></strong><button id="next-city-hex" aria-label="Next city hex">${icon('arrow-right',14)}</button></div><b id="city-cell-density"></b><small id="city-cell-coords"></small><small>WorldPop 2020 · sampled at hex center</small><small class="city-method">Modeled footprint · GeoNames population</small><div id="city-cell-places" hidden></div></section>`:`<button class="open-city" id="open-city">${icon('hexagon',14)} Explore city footprint <span>${map.cityHexes.cells(p).length} hexes</span></button>`):''}
+      ${map.cityFocus&&map.citySites.has(p.id)?`<button type="button" id="explore-city-sites" class="open-city">${icon('map-pinned',16)} Explore city sites <span>${map.citySites.get(p.id).length}</span></button>`:''}
+      ${p.type==='cities'?(map.cityFocus?`<section class="city-survey" aria-label="City hex details"><div><button id="prev-city-hex" aria-label="Previous city hex">${icon('arrow-left',14)}</button><strong id="city-cell-number" aria-live="polite"></strong><button id="next-city-hex" aria-label="Next city hex">${icon('arrow-right',14)}</button></div><b id="city-cell-density"></b><small id="city-cell-coords"></small><small>WorldPop 2020 · sampled at hex center</small><small id="city-cell-cover" hidden></small><small class="city-method">Modeled footprint · GeoNames population</small><div id="city-cell-places" hidden></div></section>`:`<button class="open-city" id="open-city">${icon('hexagon',14)} Explore city footprint <span>${map.cityHexes.cells(p).length} hexes</span></button>`):''}
       ${['cities','sites','plants','mountains'].includes(p.type)?`<p class="pin-caption">${icon('map-pin',12)} ${esc(pinFor(p).label)}</p>`:''}
       ${connectionButton(p)}${selectionMetric(data.analysis,p,map.lens)}
       <button class="details-button" id="view-record">View ${p.type==='mountains'?'mountain':p.type==='sample'?'cell':p.type==='tile'?'tile':p.type==='cities'?'city':p.type==='sites'?'site':'station'} details ${icon('arrow-right',16)}</button>
@@ -187,6 +237,8 @@ function selectPlace(p,updateUrl=true){
     $atlas('#prev-city-hex').onclick=()=>inspectCityHex((map.cityCell+count-1)%count);
     $atlas('#next-city-hex').onclick=()=>inspectCityHex((map.cityCell+1)%count);
     inspectCityHex(map.cityCell,false);
+    const sites=$atlas('#explore-city-sites');
+    if(sites){sites.onclick=()=>setCitySiteView('all',{focus:true});renderCitySites();}
   }else if(p.type==='cities')$atlas('#open-city').onclick=()=>enterCity(p);
   bindStationLink(node);$atlas('#close-dossier').onclick=()=>{if(map.cityFocus){returnToAtlas();return;}selectPlace(null);map.canvas.focus({preventScroll:true});};$atlas('#view-record').onclick=()=>openRecord(p);
 }
@@ -201,6 +253,13 @@ function syncLayers(){
 }
 function renderLegend(){
   if(map?.cityFocus){
+    if(map.cityCover){
+      $atlas('#legend-title').textContent='Land cover';
+      $atlas('#legend-swatches').innerHTML=[50,80,10,40,30,90,60,20].map(code=>{
+        const [label,color]=map.cityCover.classes[code];return '<span><i style="background:'+color+'"></i>'+label+'</span>';
+      }).join('');
+      const note=$atlas('#legend-note');note.hidden=false;note.title='ESA WorldCover, modal land class per map pixel';note.textContent='ESA WorldCover · 2021';return;
+    }
     $atlas('#legend-title').textContent='City density';
     $atlas('#legend-swatches').innerHTML=['Under 800','800–2,999','3,000–9,999','10,000+','No sample'].map((v,i)=>`<span><i style="background:${['#c4c695','#c3b079','#bd945e','#a9734e','#b9b9a9'][i]}"></i>${v}</span>`).join('');
     const note=$atlas('#legend-note');note.hidden=false;note.title='Density sampled at the center of each modeled city hex';note.textContent='People/km² · WorldPop 2020';return;
@@ -222,7 +281,7 @@ function shareMap(){
     if(railGuide.planning){params.set('from',railGuide.from);params.set('to',railGuide.to);}
     else if(map.railStation)params.set('stop',map.railStation.id);
   }
-  if(map.cityFocus){params.set('cityview','1');params.set('hex',map.cityCell);}
+  if(map.cityFocus){params.set('cityview','1');params.set('hex',map.cityCell);if(map.citySiteView)params.set('site',map.citySiteView);}
   params.set('pins',map.pinMode);
   params.set('layers',layers.filter(([key])=>map.flags[key]).map(([key])=>key).join(','));
   params.set('view',map.cameraParam());
@@ -278,7 +337,8 @@ function makeAtlas(){
   if(window.innerWidth<720)$atlas('#legend-toggle').click();
   $atlas('.city-return').onclick=returnToAtlas;
   function inspect(p){
-    if(p.type==='cityhex'){inspectCityHex(p.index);return;}
+    if(p.type==='citysite'){setCitySiteView(p.id);return;}
+    if(p.type==='cityhex'){if(map.citySiteView)setCitySiteView(null,{frame:false});inspectCityHex(p.index);return;}
     if(p.type==='cities'){locateRecord(p);return;}
     if(p.type==='stations'){railGuide.showStation(p,{fit:false});return;}
     if(railGuide&&!railGuide.node.hidden)railGuide.close();
@@ -294,7 +354,7 @@ function makeAtlas(){
       const tip=$atlas('#map-tip'),t=themeById.get(map.lens);
       tip.hidden=!p||!xy||(p.type==='tile'&&t.id==='terrain')||p.key===chosen?.key;
       if(!tip.hidden){
-        tip.textContent=p.type==='cityhex'?p.name:p.type==='stations'?p.name+' · '+p.routes.map(id=>data.routes.get(id).name).join(' / '):t.id==='terrain'?displayName(p)+(['cities','plants','sites','mountains'].includes(p.type)?' · '+pinFor(p).label:''):displayName(p)+' · '+valueText(t,data.analysis.value(t.id,p));
+        tip.textContent=p.type==='citysite'?p.name+' · '+siteKinds[p.kind].label:p.type==='cityhex'?p.name:p.type==='stations'?p.name+' · '+p.routes.map(id=>data.routes.get(id).name).join(' / '):t.id==='terrain'?displayName(p)+(['cities','plants','sites','mountains'].includes(p.type)?' · '+pinFor(p).label:''):displayName(p)+' · '+valueText(t,data.analysis.value(t.id,p));
         tip.style.left=Math.max(3,Math.min(xy.x+15,map.w-tip.offsetWidth-4))+'px';tip.style.top=Math.max(3,xy.y-36)+'px';
       }
       if(p)coordsText.textContent=coords(p.lat,p.lon);
@@ -386,6 +446,7 @@ function makeAtlas(){
     else if(initial?.type==='stations'){railGuide.showStation(initial,{fit:true,update:false,animate:false});}
     else if(initial?.type==='cities'&&!params.has('rail')&&(params.get('cityview')==='1'||!params.has('view'))){
       enterCity(initial,{update:false,animate:false,hex:Number(params.get('hex'))});
+      if(params.has('site'))setCitySiteView(params.get('site'),{update:false,animate:false});
     }
     else if(initial){map.flags[initial.type]=true;syncLayers();selectPlace(initial,false);map.locate(initial,false);}
     else{map.reset(false);selectPlace(data.byKey.get('cities:1790630'),false);}
@@ -435,6 +496,8 @@ function makeGazetteer(params){
   document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;offset=0;refresh(true);});$('#filter-input').oninput=()=>{offset=0;refresh(true);};refresh();
 }
 const citations=[
+ ['city-sites','Shanghai city sites','Shanghai airports, port and civic places','Airport coordinates and IATA identifiers come from OurAirports. Other civic places use Wikidata geographic coordinates. Railway stations use the atlas corridor records. Each site links to its individual source. The directory includes facilities serving Shanghai beyond its modeled urban footprint.','OurAirports · public domain. Wikidata · CC0.','https://ourairports.com/data/'],
+ ['city-cover','Shanghai land cover','ESA WorldCover 2021 v200','The Shanghai city view groups land cover into approximately 160–185 m display pixels using the most frequent native 10 m class. Hex percentages count classified display pixels. Building illustrations use population density and sampled built-up ground. Site symbols mark point locations.','ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) · CC BY 4.0','https://doi.org/10.5281/zenodo.7254221'],
  ['corridors','Passenger rail','Corridors and transfer stations','Nine selected passenger corridors follow published station sequences. Colored links are schematic. The thin dashed lines show generalized mapped tracks from Natural Earth. Two corridors connect in this guide only when they share the same station. The Hong Kong section uses West Kowloon as its terminal.','Each line has a source below. Station coordinates use Wikidata P625 (CC0). The connection finder minimizes transfers and then selected stops. Line lengths in the railway theme come from mapped track geometry.','https://www.highspeed.mtr.com.hk/en/trip-planner/route.html'],
  ['mountains','Sacred geography','Five Great Mountains · 五岳','Five directional mountains form a historic group. The two mountains named Heng are in different provinces. Map coordinates mark each mountain massif. Summit elevations come from the linked mountain descriptions.','Wikidata coordinates (CC0) and geographic references below','https://en.wikipedia.org/wiki/Sacred_Mountains_of_China'],
  ['focus','Map extent','Natural Earth administrative countries','The board uses Natural Earth 1:10 million outlines and a detailed Hong Kong shoreline. Border hex statistics use the full cell. Contains data from the iB5000 Digital Topographic Map, Lands Department, Government of the Hong Kong SAR, obtained from the CSDI Portal. Modified by aknopla and generalized for this atlas. The Government and relevant organisations retain intellectual property rights in the source data.','Natural Earth (public domain) · Hong Kong land (CSDI Portal terms)','https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/'],

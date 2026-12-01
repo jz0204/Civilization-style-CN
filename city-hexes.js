@@ -71,7 +71,7 @@ export class CityHexes{
   }
   localBase(ctx,map){
     const origin=map.screen(0,0),s=map.scale,r=this.radius;
-    ctx.fillStyle='#bccfc9';ctx.fillRect(0,0,map.w,map.h);
+    ctx.fillStyle=map.cityCover?.bitmap?'#81afb5':'#bccfc9';ctx.fillRect(0,0,map.w,map.h);
     ctx.save();ctx.translate(origin.x,origin.y);ctx.scale(s,s);
     ctx.fillStyle='#dddcc6';ctx.fill(map.contextLand,'evenodd');
     ctx.fillStyle='#dad9bb';ctx.fill(map.focusPath,'evenodd');ctx.clip(map.focusPath,'evenodd');
@@ -86,6 +86,12 @@ export class CityHexes{
       }
     }
     ctx.fillStyle='#a5c3c1';ctx.fill(map.contextLakes,'evenodd');ctx.restore();
+    const cover=map.cityCover;
+    if(cover?.bitmap){
+      const [west,south,east,north]=cover.bounds;
+      const a=map.screenGeo({lon:west,lat:north}),b=map.screenGeo({lon:east,lat:south});
+      ctx.drawImage(cover.bitmap,a.x,a.y,b.x-a.x,b.y-a.y);
+    }
   }
   draw(ctx,map,city,{miniature=false,selected=-1}={}){
     const cells=this.cells(city);if(!cells.length)return;
@@ -101,18 +107,19 @@ export class CityHexes{
       const {x,y}=locations[cell.index];
       if(x<-radius||y<-radius||x>map.w+radius||y>map.h+radius)continue;
       const band=cell.density==null?0:cell.density>=10000?3:cell.density>=3000?2:cell.density>=800?1:0;
-      hexagon(ctx,x,y,radius);
-      ctx.fillStyle=cell.density==null?'#b9b9a9':stone[band];ctx.fill();
+      const cover=!miniature&&map.cityCover?.bitmap&&map.cityCover.cells[cell.q+','+cell.r];
+      hexagon(ctx,x,y,radius);ctx.globalAlpha=cover?.samples?.[50] ? .14 : cover ? 0 : 1;
+      ctx.fillStyle=cell.density==null?'#b9b9a9':stone[band];ctx.fill();ctx.globalAlpha=1;
       ctx.strokeStyle=miniature?'#786343':'#736345';ctx.lineWidth=miniature?.55:1.15;ctx.stroke();
-      if(!miniature&&radius>=11&&cell.density!=null&&band<=1){
+      if(!miniature&&radius>=11&&cell.density!=null&&band<=1&&(!cover||cover.buildings[0])){
         const width=radius*(band?1.42:1.06),height=width*map.art.town.height/map.art.town.width;
         ctx.drawImage(map.art.town,x-width/2,y-height*.64,width,height);
-      }else if(!miniature&&radius>=11&&cell.density!=null){
+      }else if(!miniature&&radius>=11&&cell.density!=null&&band>=2){
         const positions=[[.12,-.38],[-.39,-.13],[.39,.13],[-.12,.42]];
         const seed=Math.abs(cell.q*37+cell.r*73),count=band+1;
         for(let n=0;n<positions.length;n++){
           const choice=(n+seed)%4;
-          if(choice>=count)continue;
+          if(choice>=count||(cover&&!cover.buildings[n+1]))continue;
           const [dx,dy]=positions[n],variant=(seed+n*3)%4;
           const tall=band>=2&&(seed+n)%3!==0;
           const size=radius*(.14+(variant%2)*.035);

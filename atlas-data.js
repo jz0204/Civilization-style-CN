@@ -89,7 +89,7 @@ const siteNames={'438':'The Great Wall','439':'Imperial Palaces','440':'Mogao Ca
 export const displayName = p=>p.type==='sites'?(siteNames[p.id]||p.name):p.name;
 export const placeKind=p=>p.type==='cities'?cityRole(p):p.type==='stations'?'Railway station':p.type==='mountains'?'Five Great Mountains':p.type==='sites'?'World Heritage site':p.type==='plants'?p.fuel+' power station':'Terrain tile';
 export const placeSource=p=>p.wikidata?'https://www.wikidata.org/wiki/'+p.wikidata:p.type==='cities'?'https://www.geonames.org/'+p.id+'/':p.type==='sites'?'https://whc.unesco.org/en/list/'+p.id+'/':'https://github.com/wri/global-power-plant-database';
-export const placeIcon=p=>p.type==='stations'?'train':p.type==='mountains'?'mountain':p.type==='sites'?'landmark':p.type==='plants'?'zap':['tile','sample'].includes(p.type)?'hexagon':'building-2';
+export const placeIcon=p=>p.type==='citysite'?'map-pinned':p.type==='stations'?'train':p.type==='mountains'?'mountain':p.type==='sites'?'landmark':p.type==='plants'?'zap':['tile','sample'].includes(p.type)?'hexagon':'building-2';
 export const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f'’\s-]/g,'').toLowerCase();
 const resources=new Map();
 function resource(key){
@@ -103,10 +103,26 @@ function resource(key){
   }
   return resources.get(key);
 }
+export function buildCitySites(groups,stations,routes){
+  const byId=new Map(stations.map(s=>[s.id,s]));
+  const citySites=new Map();
+  for(const [id,group] of Object.entries(groups)){
+    const stops=group.stations.map(key=>{
+      const station=byId.get(key);
+      return {...station,kind:'rail',name:station.name+' Railway Station',short:station.name+' rail',
+        note:'Passenger station on '+station.routes.map(id=>routes.get(id).name).join(', ')+'.',
+        source:'https://www.wikidata.org/wiki/'+station.wikidata};
+    });
+    citySites.set(id,[...group.places,...stops].map(site=>({...site,type:'citysite',key:'citysite:'+site.id,cityId:id,
+      search:normalize([site.name,site.short,site.zh,site.kind,site.id].join(' '))})));
+  }
+  return citySites;
+}
+
 let catalogue;
 export const loadJourneys=()=>resource('journeys');
 export function loadPlaces(){
-  return catalogue ||= Promise.all([resource('places'),loadJourneys()]).then(([catalog,journeys])=>{
+  return catalogue ||= Promise.all([resource('places'),loadJourneys(),resource('city-sites')]).then(([catalog,journeys,siteGroups])=>{
     const places={...catalog,stations:journeys.stations,mountains:journeys.mountains};
     const byKey=new Map();
     for(const [type,list] of Object.entries(places))for(const p of list){
@@ -116,20 +132,21 @@ export function loadPlaces(){
     const routes=new Map(journeys.routes.map(r=>[r.id,{...r,stations:r.stops.map(id=>byKey.get('stations:'+id))}]));
     for(const station of places.stations)station.routes=[];
     for(const route of routes.values())for(const station of route.stations)station.routes.push(route.id);
-    return {places,byKey,routes};
+    return {places,byKey,routes,citySites:buildCitySites(siteGroups,places.stations,routes)};
   }).catch(error=>{catalogue=null;throw error;});
 }
 export async function loadData(withLinework=true){
-  const [catalog,grid,profiles,lines,cartography,cityHexes]=await Promise.all([loadPlaces(),resource('grid'),resource('profiles'),withLinework?resource('lines'):null,withLinework?resource('cartography'):null,withLinework?resource('city-hexes'):null]);
-  return {...catalog,grid,profiles,lines,cartography,cityHexes};
+  const [catalog,grid,profiles,lines,cartography,cityHexes,shanghaiCover]=await Promise.all([loadPlaces(),resource('grid'),resource('profiles'),withLinework?resource('lines'):null,withLinework?resource('cartography'):null,withLinework?resource('city-hexes'):null,withLinework?resource('shanghai-land-cover'):null]);
+  return {...catalog,grid,profiles,lines,cartography,cityHexes,shanghaiCover};
 }
-export function candidates(data,query='',limit=10){
+export function candidates(data,query='',limit=10,includeCitySites=false){
   const q=normalize(query);
   if(!q)return ['1790630','1816670','1815286','1796236'].map(id=>data.byKey.get('cities:'+id)).concat(data.byKey.get('sites:438')).filter(Boolean).slice(0,limit);
   const hits=[];
-  for(const p of data.byKey.values())if(p.search.includes(q)){
+  const pool=includeCitySites?[...data.byKey.values(),...Array.from(data.citySites.values()).flat().filter(p=>p.kind!=='rail')]:data.byKey.values();
+  for(const p of pool)if(p.search.includes(q)){
     const n=normalize(displayName(p)), native=normalize(p.zh);
-    const rank=n===q||native===q?0:n.startsWith(q)||native.startsWith(q)?1:normalize(p.name).includes(q)?2:3;
+    const rank=n===q||native===q||(p.type==='citysite'&&p.id===q)?0:n.startsWith(q)||native.startsWith(q)?1:normalize(p.name).includes(q)?2:3;
     hits.push({p,rank});
   }
   return hits.sort((a,b)=>a.rank-b.rank || (priorities.get(a.p.id)??100)-(priorities.get(b.p.id)??100)).slice(0,limit).map(x=>x.p);

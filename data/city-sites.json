@@ -1,0 +1,114 @@
+{
+  "1796236": {
+    "places": [
+      {
+        "id": "pvg",
+        "kind": "airport",
+        "name": "Shanghai Pudong International Airport",
+        "zh": "上海浦东国际机场",
+        "short": "Pudong · PVG",
+        "note": "Shanghai’s eastern passenger gateway sits on the coast of Pudong.",
+        "source": "https://ourairports.com/airports/ZSPD/",
+        "lat": 31.1434,
+        "lon": 121.805,
+        "connections": [
+          {
+            "site": "sha",
+            "service": "Airport Link Line",
+            "terminals": "Hongqiao Terminal 2 ↔ Pudong Terminals 1 & 2",
+            "source": "https://en.wikipedia.org/wiki/Airport_Link_Line_(Shanghai_Suburban_Railway)"
+          }
+        ]
+      },
+      {
+        "id": "sha",
+        "kind": "airport",
+        "name": "Shanghai Hongqiao International Airport",
+        "zh": "上海虹桥国际机场",
+        "short": "Hongqiao · SHA",
+        "note": "Shanghai’s western airport forms part of the Hongqiao transport hub alongside the high-speed railway station.",
+        "source": "https://ourairports.com/airports/ZSSS/",
+        "lat": 31.198104,
+        "lon": 121.33426,
+        "connections": [
+          {
+            "site": "pvg",
+            "service": "Airport Link Line",
+            "terminals": "Hongqiao Terminal 2 ↔ Pudong Terminals 1 & 2",
+            "source": "https://en.wikipedia.org/wiki/Airport_Link_Line_(Shanghai_Suburban_Railway)"
+          }
+        ]
+      },
+      {
+        "id": "yangshan",
+        "kind": "port",
+        "name": "Yangshan Deep-Water Port",
+        "zh": "洋山深水港",
+        "short": "Yangshan Port",
+        "note": "The Port of Shanghai extends offshore to these container terminals on the Yangshan islands in Zhejiang. The Donghai Bridge connects the port to the mainland.",
+        "source": "https://www.wikidata.org/wiki/Q263356",
+        "lat": 30.583333,
+        "lon": 122.066667
+      },
+      {
+        "id": "century-park",
+        "kind": "park",
+        "name": "Century Park",
+        "zh": "世纪公园",
+        "short": "Century Park",
+        "note": "A large public park in Pudong, with open lawns, woodland and water amid the surrounding urban area.",
+        "source": "https://www.wikidata.org/wiki/Q847713",
+        "lat": 31.217977,
+        "lon": 121.546898
+      },
+      {
+        "id": "yu-garden",
+        "kind": "garden",
+        "name": "Yu Garden",
+        "zh": "豫园",
+        "short": "Yu Garden",
+        "note": "A classical Chinese garden in Shanghai’s old city, beside the City God Temple.",
+        "source": "https://www.wikidata.org/wiki/Q1328025",
+        "lat": 31.229167,
+        "lon": 121.4875
+      },
+      {
+        "id": "shanghai-museum",
+        "kind": "museum",
+        "name": "Shanghai Museum at People’s Square",
+        "zh": "上海博物馆人民广场馆",
+        "short": "Shanghai Museum",
+        "note": "The People’s Square branch displays ancient Chinese art in central Shanghai. The museum also has a separate branch in Pudong.",
+        "source": "https://www.wikidata.org/wiki/Q1051293",
+        "lat": 31.230278,
+        "lon": 121.470556
+      },
+      {
+        "id": "fudan",
+        "kind": "university",
+        "name": "Fudan University",
+        "zh": "复旦大学",
+        "short": "Fudan University",
+        "note": "Fudan’s original Handan campus is in Yangpu, northeast of the historic city center.",
+        "source": "https://www.wikidata.org/wiki/Q495015",
+        "lat": 31.298889,
+        "lon": 121.499167
+      },
+      {
+        "id": "lujiazui",
+        "kind": "finance",
+        "name": "Lujiazui Financial District",
+        "zh": "陆家嘴",
+        "short": "Lujiazui",
+        "note": "The financial district occupies a bend on the eastern bank of the Huangpu River, opposite the Bund.",
+        "source": "https://www.wikidata.org/wiki/Q1074628",
+        "lat": 31.238889,
+        "lon": 121.497222
+      }
+    ],
+    "stations": [
+      "shanghai-hongqiao",
+      "jinshan-north"
+    ]
+  }
+}

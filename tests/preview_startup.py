@@ -215,6 +215,49 @@ def check_city_picking(browser, root, mobile):
     page.close()
 
 
+def check_city_sites(browser, root, mobile):
+    size = {'width': 390, 'height': 844} if mobile else {'width': 1440, 'height': 900}
+    page = browser.new_page(viewport=size, has_touch=mobile, is_mobile=mobile, reduced_motion='reduce')
+    page.goto(root+'?place=cities:1796236&cityview=1')
+    expect(page.locator('#city-cell-cover')).to_contain_text('WorldCover 2021')
+    page.get_by_role('button',name='Explore city sites').click()
+    expect(page.locator('.city-site-list button')).to_have_count(10)
+    page.get_by_role('button',name='Share map view').click()
+    link = page.locator('#view-link').input_value()
+    page.get_by_role('button',name='Close share dialog').click()
+    params = parse_qs(urlsplit(link).query)
+    assert params['site']==['all']
+    cx,cy,zoom = [float(v) for v in params['view'][0].split(',')]
+    box = page.locator('#map').bounding_box()
+    w,h = round(box['width']),round(box['height'])
+    base = max(12,min((w-205)/51,(h-45)/36.5)) if w>900 else max(w/51,h/32,21)
+    data_dir = Path(__file__).resolve().parents[1]/'data'
+    grid = json.loads((data_dir/'grid.json').read_text())
+    sites = json.loads((data_dir/'city-sites.json').read_text())['1796236']['places']
+    airport = next(p for p in sites if p['id']=='pvg')
+    x = box['x']+w/2+(airport['lon']-cx)*grid['aspect']*base*zoom
+    y = box['y']+h/2+(cy-airport['lat'])*base*zoom
+    if mobile:
+        page.touchscreen.tap(x,y)
+    else:
+        page.mouse.click(x,y)
+    expect(page.locator('.site-description h3')).to_have_text(airport['name'])
+    page.reload()
+    expect(page.locator('.site-description h3')).to_have_text(airport['name'])
+    page.get_by_role('button',name='Locate Hongqiao').click()
+    expect(page.locator('.site-description h3')).to_have_text('Shanghai Hongqiao International Airport')
+    page.get_by_role('button',name='All city sites').click()
+    page.get_by_role('button',name='Yangshan Port').click()
+    expect(page.locator('.site-description')).to_contain_text('Zhejiang')
+    page.get_by_role('button',name='Return to city hexes').click()
+    expect(page.locator('#city-cell-number')).to_have_text('Hex 1 of 52')
+    page.keyboard.press('/')
+    page.locator('#search-input').fill('SHA')
+    page.locator('#search-input').press('Enter')
+    expect(page.locator('.site-description h3')).to_have_text('Shanghai Hongqiao International Airport')
+    page.close()
+
+
 def check_streaming(browser, root):
     page = browser.new_page()
     html = page.request.get(root).body()
@@ -273,6 +316,7 @@ if __name__ == '__main__':
         check_map_controls(browser, root_url)
         for mobile in (False, True):
             check_city_picking(browser, root_url, mobile)
+            check_city_sites(browser, root_url, mobile)
         if args.portable:
             check(browser, root_url, args.portable)
         browser.close()

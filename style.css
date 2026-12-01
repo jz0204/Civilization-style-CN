@@ -622,3 +622,24 @@ th,td{padding:10px 12px;border-bottom:1px solid #d5d5bf}th:first-child,td:first-
 #city-cell-places{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;grid-column:1/-1;margin-top:4px}
 #city-cell-places[hidden]{display:none}
 #city-cell-places button{display:inline-block;width:auto;height:auto;padding:2px 5px;font:inherit;font-size:11px;color:#eed7a7}
+#dossier .dossier-body[hidden],#city-sites-panel[hidden],#city-cell-cover[hidden]{display:none}
+#city-cell-cover{grid-column:1/-1;color:#d9dab3}
+#city-sites-panel{padding:10px 13px 12px;color:#f3e6c9}
+#city-sites-panel h3{margin:0 0 7px;font:600 18px var(--serif);color:#f6e5c1}
+#city-sites-panel h3 small{font:500 12px var(--sans);color:#d8c295}
+.city-site-list{display:grid;max-height:225px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.city-site-list button{min-height:34px;padding:5px 2px;display:flex;gap:7px;align-items:center;text-align:left;color:#f6e8cc;border-top:1px solid #baa07550}
+.city-site-list button:hover,.city-site-list button:focus-visible{background:#374f50}
+.city-site-list i{width:11px;height:11px;border:1px solid #deca99;border-radius:3px;flex:none}
+.city-site-list strong{font-size:12px;font-weight:500}.city-site-list small{margin-left:auto;color:#ded3b6;font-size:11px}
+.site-back,.site-return{border:1px solid #99865e;padding:7px 10px;border-radius:2px;color:#eedbb1;font-size:12px}
+.site-return{width:100%;margin-top:8px}.site-description{padding:10px 1px 2px}
+.site-description>small{color:#dfc591}.site-description h3{padding-top:5px}.site-description p{font-size:13px;line-height:1.45;margin:7px 0}
+.site-description span,.site-description footer,.site-description a{font-size:11px;color:#dfd7bd}
+.site-description a{text-decoration:underline}
+@media(max-width:720px){#city-sites-panel{padding:6px 10px}.city-site-list{max-height:125px}.city-site-list button{min-height:34px}#explore-city-sites{grid-column:1/-1}}
+
+.site-connection{display:grid;gap:4px;margin-top:9px;padding-top:8px;border-top:1px solid #ba9d635c}
+.site-connection b{font:600 13px var(--serif);color:#f4dcab}.site-connection small{font-size:11px;color:#ddd8c7}
+.site-connection button{justify-self:start;padding:5px 0;color:#f7dfaa;font-size:12px;text-decoration:underline}
+.site-description>.site-back{margin-top:7px}

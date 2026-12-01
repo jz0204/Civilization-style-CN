@@ -40,6 +40,12 @@ With Python Playwright, Chromium, and the server running, `python3 tests/preview
 
 WorldClim values are averages for 1970–2000. Estimates for crops and gridded population describe 2020. WRI lists historical installed capacity. “No record” identifies missing source coverage. A reported zero remains a numeric observation.
 
+## Shanghai city sites and land cover
+
+Open Shanghai and select **Explore city sites** to frame ten places serving the city, including Pudong and Hongqiao airports, Yangshan Deep-Water Port, rail stations, parks, a museum, a university and Lujiazui. Choose a marker or directory entry to fly to its geographic coordinates. Airport codes also work in Search. Individual sites can be bookmarked, for example `/?place=cities:1796236&cityview=1&site=pvg`. The hand-drawn miniatures are schematic. Yangshan is offshore in Zhejiang and remains at its real location.
+
+Shanghai’s ground colors and hex composition use ESA WorldCover 2021 v200. Each display pixel represents the most frequent class among 20 × 20 native pixels. Hex percentages are shares of classified display pixels whose centers fall inside the hex. Building illustrations use actual built-up samples and the separate WorldPop density estimate. To rebuild, run `/usr/bin/python3 scripts/build_shanghai_cover.py /path/to/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif`. Other city views continue to show their population-density footprints. [WorldCover dataset](https://doi.org/10.5281/zenodo.7254221) · [Source tile](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N30E120_Map.tif) · [Airport data](https://ourairports.com/data/)
+
 ## Landmarks and passenger rail
 
 The illustrated map features 28 named urban landmarks. Other regional seats use four architectural motifs, and smaller settlements use name seals. Open the book beside **City pins** to browse and locate all 28 landmarks or read the symbol key. Use **City pins** for a map-wide style or **View city details** to set a local override. The Five Great Mountains, cultural and natural World Heritage sites, and each primary power fuel have distinct symbols.

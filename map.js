@@ -1,3 +1,4 @@
+import {drawCitySites} from './city-sites.js';
 import {asset, coords, displayName, layers, nearestCell, palette, priorities, tileRecord} from './atlas-data.js';
 
 import {themeById, classColor, prepareProfiles} from './themes.js';
@@ -97,7 +98,9 @@ export class AtlasMap {
     this.motion.addEventListener('change',()=>{
       if(this.motion.matches){this.finishFlight();this.signal(null);this.clearThemeFade();}
     });
-    this.cityHexes=new CityHexes(data.cityHexes,data.byKey.values(),this.project.bind(this));this.cityHits=[];this.cityFocus=null;this.cityCell=0;
+    this.citySites=data.citySites;
+    this.citySiteView=null;this.cityCovers=new Map([['1796236',data.shanghaiCover]]);
+    this.cityHexes=new CityHexes(data.cityHexes,[...data.byKey.values(),...Array.from(this.citySites.values()).flat().filter(p=>p.kind!=='rail')],this.project.bind(this));this.cityHits=[];this.cityFocus=null;this.cityCell=0;
     this.homeCenter=this.project(106.7,35.7);this.center={...this.homeCenter};
     this.analysis=data.analysis ||= prepareProfiles(data.grid,data.places,data.profiles);
     const linework={...data.lines,railways:this.analysis.railways.map(points=>[0,"",points])};
@@ -170,7 +173,8 @@ export class AtlasMap {
     this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr);this.dpr=dpr;
     this.base=this.w>900?Math.max(12,Math.min((this.w-205)/51,(this.h-45)/36.5)):Math.max(this.w/51,this.h/32,21);
     if(this.w<650 && !this.didMobile){this.didMobile=true;this.center=this.project(108.0,35.0);}
-    if(this.cityFocus)this.focusCity(this.cityFocus,false);else{this.bound();this.request();}
+    if(this.cityFocus&&this.citySiteView)this.frameCitySite(this.citySiteView,false);
+    else if(this.cityFocus)this.focusCity(this.cityFocus,false);else{this.bound();this.request();}
   }
   bound(){
     this.center=this.boundedCenter(this.center,this.zoom);
@@ -315,7 +319,7 @@ export class AtlasMap {
   draw(){
     if(!this.boardCells||!this.w)return;
     const c=this.ctx,s=this.scale,{w,h}=this.worldSize(),orig=this.screen(0,0);this.hits=[];this.cityHits=[];
-    const local=this.cityFocus&&this.cityHexes.radius*s>=4;
+    const local=this.cityFocus&&(this.citySiteView||this.cityHexes.radius*s>=4);
     c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#d8ded9';c.fillRect(0,0,this.w,this.h);
     c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';
     if(local){
@@ -351,7 +355,13 @@ export class AtlasMap {
     }
     if(this.flags.borders || themeById.get(this.lens)?.scope==='Province')lines('provs','rgba(75,67,54,.83)',1.1,[2.5,2.5]);
     c.restore();
-    c.strokeStyle='#716f5c';c.lineWidth=1.15/s;c.setLineDash([]);c.stroke(this.focusPath);
+    c.save();
+    const cover=local&&this.cityCover?.bitmap;
+    if(cover){
+      const [west,south,east,north]=this.cityCover.bounds,a=this.project(west,north),b=this.project(east,south);
+      const outside=new Path2D();outside.rect(-1,-1,w+2,h+2);outside.rect(a.x,a.y,b.x-a.x,b.y-a.y);c.clip(outside,'evenodd');
+    }
+    c.strokeStyle='#716f5c';c.lineWidth=1.15/s;c.setLineDash([]);c.stroke(this.focusPath);c.restore();
     c.restore();
     if(local){
       const core=this.cityHexes.cells(this.cityFocus)[0],point=this.screen(core.x,core.y);
@@ -362,7 +372,8 @@ export class AtlasMap {
       }else if(mode==='symbols'){
         this.symbol(c,pinFor(this.cityFocus),point.x,point.y,Math.min(28,this.cityHexes.radius*s),'square');
       }
-      this.drawCityLabels(c);
+      const occupied=new OccupiedSpace(this.w);
+      drawCitySites(c,this,occupied);this.drawCityLabels(c,occupied);
     }else{this.drawGeoNames(c);this.drawFeatures(c);}
     if(this.flags.railways)drawStations(c,this);
     const sample=this.hover?.type==='sample'?this.hover:this.selected?.type==='sample'?this.selected:null;
@@ -526,13 +537,14 @@ export class AtlasMap {
       this.hits.push({p,x:left,y:xy.y-ah+3,w:right-left,h:ah+rect.h+5});
     }
   }
-  drawCityLabels(ctx){
+  drawCityLabels(ctx,occupied){
     const radius=this.cityHexes.radius*this.scale;
     if(radius<12)return;
-    const cells=this.cityHexes.cells(this.cityFocus),occupied=new OccupiedSpace(this.w);
+    const cells=this.cityHexes.cells(this.cityFocus);
     ctx.save();ctx.font='600 12px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
     for(const cell of cells){
       const core=cell.index===0;
+      if(this.citySiteView&&!core)continue;
       const places=this.cityHexes.places(cell);
       const place=core?this.cityFocus:places.find(p=>p.type==='sites'&&this.flags.sites)||places.find(p=>p.type==='cities')||places.find(p=>p.type==='stations'&&this.flags.railways)||places.find(p=>this.flags[p.type]);
       if(!place)continue;
@@ -625,8 +637,21 @@ export class AtlasMap {
     }
     return this.cityFocus?null:this.groundAt(x,y);
   }
+  get cityCover(){return this.cityCovers.get(this.cityFocus?.id);}
+  frameCitySite(id,animate=true){
+    const sites=this.citySites.get(this.cityFocus.id);
+    if(id==='all'){this.framePlaces([this.cityFocus,...sites],animate);return;}
+    const site=sites.find(p=>p.id===id);if(!site)return;
+    const point=this.project(site.lon,site.lat),a=this.railArea();
+    const zoom=clamp((this.w<720?1250:2150)/this.base,this.minZoom(),this.maxZoom()),scale=this.base*zoom;
+    this.moveCamera({x:point.x-(a.l+a.r-this.w)/(2*scale),y:point.y-(a.t+a.b-this.h)/(2*scale)},zoom,animate);
+  }
   focusCity(city,animate=true){
     this.cityFocus=city;
+    const cover=this.cityCover;
+    if(cover&&!cover.bitmap&&!cover.loading){
+      cover.loading=loadImage(cover.image).then(img=>{cover.bitmap=img;this.request();}).catch(()=>{cover.loading=null;});
+    }
     const cells=this.cityHexes.cells(city),radius=this.cityHexes.radius;
     const point=this.project(city.lon,city.lat),core=cells[0];
     if(Math.hypot(point.x-core.x,point.y-core.y)>2*radius){point.x=core.x;point.y=core.y;}
