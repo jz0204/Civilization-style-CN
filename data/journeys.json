@@ -1,0 +1,770 @@
+{
+  "routes": [
+    {
+      "id": "jinghu",
+      "name": "Beijing–Shanghai",
+      "zh": "京沪高铁",
+      "kind": "High-speed",
+      "color": "#a74833",
+      "source": "https://en.wikipedia.org/wiki/Beijing%E2%80%93Shanghai_high-speed_railway",
+      "note": "From Beijing, the line crosses the North China Plain, passes Xuzhou and Nanjing, and enters the Yangtze River Delta at Shanghai.",
+      "stops": [
+        "beijing-south",
+        "tianjin-south",
+        "cangzhou-west",
+        "dezhou-east",
+        "jinan-west",
+        "qufu-east",
+        "xuzhou-east",
+        "bengbu-south",
+        "nanjing-south",
+        "changzhou-north",
+        "wuxi-east",
+        "suzhou-north",
+        "shanghai-hongqiao"
+      ]
+    },
+    {
+      "id": "jingjin",
+      "name": "Beijing–Tianjin",
+      "zh": "京津城际",
+      "kind": "Intercity",
+      "color": "#456e90",
+      "source": "https://en.wikipedia.org/wiki/Beijing%E2%80%93Tianjin_intercity_railway",
+      "note": "Beijing South and central Tianjin are linked through Wuqing. The Beijing–Shanghai corridor serves a separate station, Tianjin South.",
+      "stops": [
+        "beijing-south",
+        "wuqing",
+        "tianjin"
+      ]
+    },
+    {
+      "id": "jingguang",
+      "name": "Beijing–Guangzhou",
+      "zh": "京广高铁",
+      "kind": "High-speed",
+      "color": "#715687",
+      "source": "https://en.wikipedia.org/wiki/Beijing%E2%80%93Guangzhou_high-speed_railway",
+      "note": "A north–south trunk through Zhengzhou, Wuhan and Changsha. Guangzhou South links onward to Shenzhen and Hong Kong.",
+      "stops": [
+        "beijing-west",
+        "baoding-east",
+        "shijiazhuang",
+        "zhengzhou-east",
+        "wuhan",
+        "changsha-south",
+        "hengyang-east",
+        "guangzhou-south"
+      ]
+    },
+    {
+      "id": "xulan",
+      "name": "Xuzhou–Lanzhou",
+      "zh": "徐兰高铁",
+      "kind": "High-speed",
+      "color": "#a66f24",
+      "source": "https://en.wikipedia.org/wiki/Xuzhou%E2%80%93Lanzhou_high-speed_railway",
+      "note": "An east–west corridor across the Yellow River basin. Zhengzhou East connects with the Beijing–Guangzhou line and Xi’an North with the route to Sichuan.",
+      "stops": [
+        "xuzhou-east",
+        "shangqiu",
+        "zhengzhou-east",
+        "luoyang-longmen",
+        "huashan-north",
+        "weinan-north",
+        "xian-north",
+        "baoji-south",
+        "tianshui-south",
+        "lanzhou-west"
+      ]
+    },
+    {
+      "id": "xicheng",
+      "name": "Xi’an–Chengdu",
+      "zh": "西成高铁",
+      "kind": "High-speed",
+      "color": "#27766c",
+      "source": "https://en.wikipedia.org/wiki/Xi'an%E2%80%93Chengdu_high-speed_railway",
+      "note": "The Qinling crossing links the Wei River plain with the Sichuan Basin. South of Jiangyou, trains reach Chengdu via Mianyang.",
+      "stops": [
+        "xian-north",
+        "hanzhong",
+        "guangyuan",
+        "jiangyou",
+        "mianyang",
+        "deyang",
+        "chengdu-east"
+      ]
+    },
+    {
+      "id": "huhang",
+      "name": "Shanghai–Hangzhou",
+      "zh": "沪杭高铁",
+      "kind": "High-speed",
+      "color": "#49743e",
+      "source": "https://en.wikipedia.org/wiki/Shanghai%E2%80%93Hangzhou_passenger_railway",
+      "note": "A Yangtze Delta corridor from Shanghai Hongqiao to Hangzhou East via Jiaxing. Hongqiao also serves the Beijing–Shanghai line.",
+      "stops": [
+        "shanghai-hongqiao",
+        "jinshan-north",
+        "jiashan-south",
+        "jiaxing-south",
+        "haining-west",
+        "hangzhou-east"
+      ]
+    },
+    {
+      "id": "guangshen",
+      "name": "Guangzhou–Hong Kong",
+      "zh": "广深港高铁",
+      "kind": "High-speed",
+      "color": "#aa526b",
+      "source": "https://en.wikipedia.org/wiki/Guangzhou%E2%80%93Shenzhen%E2%80%93Hong_Kong_Express_Rail_Link",
+      "note": "The Pearl River Delta corridor runs through Shenzhen North and reaches Hong Kong West Kowloon.",
+      "stops": [
+        "guangzhou-south",
+        "humen",
+        "guangmingcheng",
+        "shenzhen-north",
+        "futian",
+        "hong-kong-west-kowloon"
+      ]
+    },
+    {
+      "id": "qingzang",
+      "name": "Xining–Lhasa",
+      "zh": "青藏铁路",
+      "kind": "Plateau railway",
+      "color": "#456f81",
+      "source": "https://en.wikipedia.org/wiki/Qinghai%E2%80%93Tibet_railway",
+      "note": "This plateau railway climbs from Xining through Golmud and crosses the high plateau to Lhasa. Xining also serves the Lanzhou–Ürümqi corridor.",
+      "stops": [
+        "xining",
+        "delingha",
+        "golmud",
+        "amdo",
+        "nagqu",
+        "damxung",
+        "lhasa"
+      ]
+    },
+    {
+      "id": "lanxin",
+      "name": "Lanzhou–Ürümqi",
+      "zh": "兰新高铁",
+      "kind": "High-speed",
+      "color": "#8e5e48",
+      "source": "https://en.wikipedia.org/wiki/Lanzhou%E2%80%93Xinjiang_high-speed_railway",
+      "note": "This northwest corridor links Gansu, Qinghai and Xinjiang via the Hexi Corridor. Xining and Lanzhou West are shared stations in this guide.",
+      "stops": [
+        "lanzhou-west",
+        "xining",
+        "zhangye-west",
+        "jiayuguan-south",
+        "hami",
+        "turpan-north",
+        "urumqi"
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "id": "beijing-south",
+      "name": "Beijing South",
+      "zh": "北京南",
+      "city": "Beijing",
+      "wikidata": "Q163962",
+      "lat": 39.863546,
+      "lon": 116.372573
+    },
+    {
+      "id": "tianjin-south",
+      "name": "Tianjin South",
+      "zh": "天津南",
+      "city": "Tianjin",
+      "wikidata": "Q4391351",
+      "lat": 39.0558,
+      "lon": 117.055
+    },
+    {
+      "id": "cangzhou-west",
+      "name": "Cangzhou West",
+      "zh": "沧州西",
+      "city": "Cangzhou",
+      "wikidata": "Q5032353",
+      "lat": 38.306313,
+      "lon": 116.761247
+    },
+    {
+      "id": "dezhou-east",
+      "name": "Dezhou East",
+      "zh": "德州东",
+      "city": "Dezhou",
+      "wikidata": "Q5268591",
+      "lat": 37.410886,
+      "lon": 116.454928
+    },
+    {
+      "id": "jinan-west",
+      "name": "Jinan West",
+      "zh": "济南西",
+      "city": "Jinan",
+      "wikidata": "Q4391478",
+      "lat": 36.668889,
+      "lon": 116.886944
+    },
+    {
+      "id": "qufu-east",
+      "name": "Qufu East",
+      "zh": "曲阜东",
+      "city": "Qufu",
+      "wikidata": "Q7271613",
+      "lat": 35.556547,
+      "lon": 117.06306
+    },
+    {
+      "id": "xuzhou-east",
+      "name": "Xuzhou East",
+      "zh": "徐州东",
+      "city": "Xuzhou",
+      "wikidata": "Q11070551",
+      "lat": 34.268933,
+      "lon": 117.299983
+    },
+    {
+      "id": "bengbu-south",
+      "name": "Bengbu South",
+      "zh": "蚌埠南",
+      "city": "Bengbu",
+      "wikidata": "Q4887727",
+      "lat": 33.676586,
+      "lon": 117.246287
+    },
+    {
+      "id": "nanjing-south",
+      "name": "Nanjing South",
+      "zh": "南京南",
+      "city": "Nanjing",
+      "wikidata": "Q5925968",
+      "lat": 31.970556,
+      "lon": 118.7925
+    },
+    {
+      "id": "changzhou-north",
+      "name": "Changzhou North",
+      "zh": "常州北",
+      "city": "Changzhou",
+      "wikidata": "Q4390995",
+      "lat": 31.856291,
+      "lon": 119.949996
+    },
+    {
+      "id": "wuxi-east",
+      "name": "Wuxi East",
+      "zh": "无锡东",
+      "city": "Wuxi",
+      "wikidata": "Q4390935",
+      "lat": 31.6003,
+      "lon": 120.454
+    },
+    {
+      "id": "suzhou-north",
+      "name": "Suzhou North",
+      "zh": "苏州北",
+      "city": "Suzhou",
+      "wikidata": "Q5926126",
+      "lat": 31.4236,
+      "lon": 120.639
+    },
+    {
+      "id": "shanghai-hongqiao",
+      "name": "Shanghai Hongqiao",
+      "zh": "上海虹桥",
+      "city": "Shanghai",
+      "wikidata": "Q1088925",
+      "lat": 31.196027,
+      "lon": 121.316099
+    },
+    {
+      "id": "wuqing",
+      "name": "Wuqing",
+      "zh": "武清",
+      "city": "Tianjin",
+      "wikidata": "Q5973710",
+      "lat": 39.37139,
+      "lon": 117.010081
+    },
+    {
+      "id": "tianjin",
+      "name": "Tianjin",
+      "zh": "天津",
+      "city": "Tianjin",
+      "wikidata": "Q944738",
+      "lat": 39.134722,
+      "lon": 117.203056
+    },
+    {
+      "id": "beijing-west",
+      "name": "Beijing West",
+      "zh": "北京西",
+      "city": "Beijing",
+      "wikidata": "Q523887",
+      "lat": 39.893544,
+      "lon": 116.314921
+    },
+    {
+      "id": "baoding-east",
+      "name": "Baoding East",
+      "zh": "保定东",
+      "city": "Baoding",
+      "wikidata": "Q4857448",
+      "lat": 38.863331,
+      "lon": 115.595833
+    },
+    {
+      "id": "shijiazhuang",
+      "name": "Shijiazhuang",
+      "zh": "石家庄",
+      "city": "Shijiazhuang",
+      "wikidata": "Q987999",
+      "lat": 38.009167,
+      "lon": 114.477778
+    },
+    {
+      "id": "zhengzhou-east",
+      "name": "Zhengzhou East",
+      "zh": "郑州东",
+      "city": "Zhengzhou",
+      "wikidata": "Q8070777",
+      "lat": 34.7601,
+      "lon": 113.773
+    },
+    {
+      "id": "wuhan",
+      "name": "Wuhan",
+      "zh": "武汉",
+      "city": "Wuhan",
+      "wikidata": "Q584376",
+      "lat": 30.60967,
+      "lon": 114.41898
+    },
+    {
+      "id": "changsha-south",
+      "name": "Changsha South",
+      "zh": "长沙南",
+      "city": "Changsha",
+      "wikidata": "Q986410",
+      "lat": 28.150278,
+      "lon": 113.058889
+    },
+    {
+      "id": "hengyang-east",
+      "name": "Hengyang East",
+      "zh": "衡阳东",
+      "city": "Hengyang",
+      "wikidata": "Q13635784",
+      "lat": 26.900486,
+      "lon": 112.705822
+    },
+    {
+      "id": "guangzhou-south",
+      "name": "Guangzhou South",
+      "zh": "广州南",
+      "city": "Guangzhou",
+      "wikidata": "Q1073420",
+      "lat": 22.991361,
+      "lon": 113.263889
+    },
+    {
+      "id": "shangqiu",
+      "name": "Shangqiu",
+      "zh": "商丘",
+      "city": "Shangqiu",
+      "wikidata": "Q10923119",
+      "lat": 34.44611,
+      "lon": 115.65196
+    },
+    {
+      "id": "luoyang-longmen",
+      "name": "Luoyang Longmen",
+      "zh": "洛阳龙门",
+      "city": "Luoyang",
+      "wikidata": "Q6704645",
+      "lat": 34.59395,
+      "lon": 112.45262
+    },
+    {
+      "id": "huashan-north",
+      "name": "Huashan North",
+      "zh": "华山北",
+      "city": "Huayin",
+      "wikidata": "Q5926243",
+      "lat": 34.58311,
+      "lon": 110.093047
+    },
+    {
+      "id": "weinan-north",
+      "name": "Weinan North",
+      "zh": "渭南北",
+      "city": "Weinan",
+      "wikidata": "Q11035809",
+      "lat": 34.537222,
+      "lon": 109.475833
+    },
+    {
+      "id": "xian-north",
+      "name": "Xi’an North",
+      "zh": "西安北",
+      "city": "Xi’an",
+      "wikidata": "Q5934499",
+      "lat": 34.3766,
+      "lon": 108.934
+    },
+    {
+      "id": "baoji-south",
+      "name": "Baoji South",
+      "zh": "宝鸡南",
+      "city": "Baoji",
+      "wikidata": "Q4857459",
+      "lat": 34.335637,
+      "lon": 107.22786
+    },
+    {
+      "id": "tianshui-south",
+      "name": "Tianshui South",
+      "zh": "天水南",
+      "city": "Tianshui",
+      "wikidata": "Q7800243",
+      "lat": 34.550354,
+      "lon": 105.852027
+    },
+    {
+      "id": "lanzhou-west",
+      "name": "Lanzhou West",
+      "zh": "兰州西",
+      "city": "Lanzhou",
+      "wikidata": "Q6487722",
+      "lat": 36.0675,
+      "lon": 103.749167
+    },
+    {
+      "id": "hanzhong",
+      "name": "Hanzhong",
+      "zh": "汉中",
+      "city": "Hanzhong",
+      "wikidata": "Q11133086",
+      "lat": 33.091944,
+      "lon": 107.025556
+    },
+    {
+      "id": "guangyuan",
+      "name": "Guangyuan",
+      "zh": "广元",
+      "city": "Guangyuan",
+      "wikidata": "Q11061843",
+      "lat": 32.452681,
+      "lon": 105.817779
+    },
+    {
+      "id": "jiangyou",
+      "name": "Jiangyou",
+      "zh": "江油",
+      "city": "Jiangyou",
+      "wikidata": "Q11134659",
+      "lat": 31.783139,
+      "lon": 104.7683
+    },
+    {
+      "id": "mianyang",
+      "name": "Mianyang",
+      "zh": "绵阳",
+      "city": "Mianyang",
+      "wikidata": "Q15927777",
+      "lat": 31.462011,
+      "lon": 104.714978
+    },
+    {
+      "id": "deyang",
+      "name": "Deyang",
+      "zh": "德阳",
+      "city": "Deyang",
+      "wikidata": "Q11071902",
+      "lat": 31.168053,
+      "lon": 104.386489
+    },
+    {
+      "id": "chengdu-east",
+      "name": "Chengdu East",
+      "zh": "成都东",
+      "city": "Chengdu",
+      "wikidata": "Q5091316",
+      "lat": 30.6311,
+      "lon": 104.139
+    },
+    {
+      "id": "jinshan-north",
+      "name": "Jinshan North",
+      "zh": "金山北",
+      "city": "Shanghai",
+      "wikidata": "Q6202763",
+      "lat": 30.896557,
+      "lon": 121.084661
+    },
+    {
+      "id": "jiashan-south",
+      "name": "Jiashan South",
+      "zh": "嘉善南",
+      "city": "Jiashan",
+      "wikidata": "Q6191945",
+      "lat": 30.790224,
+      "lon": 120.931808
+    },
+    {
+      "id": "jiaxing-south",
+      "name": "Jiaxing South",
+      "zh": "嘉兴南",
+      "city": "Jiaxing",
+      "wikidata": "Q5941755",
+      "lat": 30.693056,
+      "lon": 120.795556
+    },
+    {
+      "id": "haining-west",
+      "name": "Haining West",
+      "zh": "海宁西",
+      "city": "Haining",
+      "wikidata": "Q5639450",
+      "lat": 30.440833,
+      "lon": 120.387222
+    },
+    {
+      "id": "hangzhou-east",
+      "name": "Hangzhou East",
+      "zh": "杭州东",
+      "city": "Hangzhou",
+      "wikidata": "Q5648115",
+      "lat": 30.293293,
+      "lon": 120.208376
+    },
+    {
+      "id": "humen",
+      "name": "Humen",
+      "zh": "虎门",
+      "city": "Dongguan",
+      "wikidata": "Q988341",
+      "lat": 22.863304,
+      "lon": 113.66829
+    },
+    {
+      "id": "guangmingcheng",
+      "name": "Guangmingcheng",
+      "zh": "光明城",
+      "city": "Shenzhen",
+      "wikidata": "Q4392986",
+      "lat": 22.7357,
+      "lon": 113.9495
+    },
+    {
+      "id": "shenzhen-north",
+      "name": "Shenzhen North",
+      "zh": "深圳北",
+      "city": "Shenzhen",
+      "wikidata": "Q3272538",
+      "lat": 22.611944,
+      "lon": 114.023889
+    },
+    {
+      "id": "futian",
+      "name": "Futian",
+      "zh": "福田",
+      "city": "Shenzhen",
+      "wikidata": "Q986721",
+      "lat": 22.54095,
+      "lon": 114.05195
+    },
+    {
+      "id": "hong-kong-west-kowloon",
+      "name": "Hong Kong West Kowloon",
+      "zh": "香港西九龙",
+      "city": "Hong Kong",
+      "wikidata": "Q2130136",
+      "lat": 22.3036,
+      "lon": 114.165
+    },
+    {
+      "id": "xining",
+      "name": "Xining",
+      "zh": "西宁",
+      "city": "Xining",
+      "wikidata": "Q986802",
+      "lat": 36.6203,
+      "lon": 101.812
+    },
+    {
+      "id": "delingha",
+      "name": "Delingha",
+      "zh": "德令哈",
+      "city": "Delingha",
+      "wikidata": "Q5253996",
+      "lat": 37.314794,
+      "lon": 97.382998
+    },
+    {
+      "id": "golmud",
+      "name": "Golmud",
+      "zh": "格尔木",
+      "city": "Golmud",
+      "wikidata": "Q986988",
+      "lat": 36.382778,
+      "lon": 94.905833
+    },
+    {
+      "id": "amdo",
+      "name": "Amdo",
+      "zh": "安多",
+      "city": "Amdo",
+      "wikidata": "Q2621464",
+      "lat": 32.25222,
+      "lon": 91.66583
+    },
+    {
+      "id": "nagqu",
+      "name": "Nagqu",
+      "zh": "那曲",
+      "city": "Nagqu",
+      "wikidata": "Q2133437",
+      "lat": 31.44611,
+      "lon": 91.98917
+    },
+    {
+      "id": "damxung",
+      "name": "Damxung",
+      "zh": "当雄",
+      "city": "Damxung",
+      "wikidata": "Q2752102",
+      "lat": 30.474409,
+      "lon": 91.104748
+    },
+    {
+      "id": "lhasa",
+      "name": "Lhasa",
+      "zh": "拉萨",
+      "city": "Lhasa",
+      "wikidata": "Q2223515",
+      "lat": 29.625,
+      "lon": 91.068611
+    },
+    {
+      "id": "zhangye-west",
+      "name": "Zhangye West",
+      "zh": "张掖西",
+      "city": "Zhangye",
+      "wikidata": "Q19852528",
+      "lat": 38.922194,
+      "lon": 100.428725
+    },
+    {
+      "id": "jiayuguan-south",
+      "name": "Jiayuguan South",
+      "zh": "嘉峪关南",
+      "city": "Jiayuguan",
+      "wikidata": "Q19852165",
+      "lat": 39.716642,
+      "lon": 98.309319
+    },
+    {
+      "id": "hami",
+      "name": "Hami",
+      "zh": "哈密",
+      "city": "Hami",
+      "wikidata": "Q10921955",
+      "lat": 42.8484,
+      "lon": 93.5045
+    },
+    {
+      "id": "turpan-north",
+      "name": "Turpan North",
+      "zh": "吐鲁番北",
+      "city": "Turpan",
+      "wikidata": "Q19852109",
+      "lat": 43.021389,
+      "lon": 89.107917
+    },
+    {
+      "id": "urumqi",
+      "name": "Ürümqi",
+      "zh": "乌鲁木齐",
+      "city": "Ürümqi",
+      "wikidata": "Q17015452",
+      "lat": 43.839392,
+      "lon": 87.526333
+    }
+  ],
+  "mountains": [
+    {
+      "id": "mount-tai",
+      "name": "Mount Tai",
+      "zh": "泰山",
+      "direction": "East",
+      "province": "Shandong",
+      "elevation": 1532.7,
+      "note": "The eastern mountain. The imperial pilgrimage route climbs from Tai’an toward its summit.",
+      "source": "https://en.wikipedia.org/wiki/Mount_Tai",
+      "wikidata": "Q216059",
+      "lat": 36.266667,
+      "lon": 117.1
+    },
+    {
+      "id": "mount-hua",
+      "name": "Mount Hua",
+      "zh": "华山",
+      "direction": "West",
+      "province": "Shaanxi",
+      "elevation": 2154,
+      "note": "The western mountain rises above the Wei River valley, with granite peaks linked by steep ridges.",
+      "source": "https://en.wikipedia.org/wiki/Mount_Hua",
+      "wikidata": "Q112568",
+      "lat": 34.483333,
+      "lon": 110.083333
+    },
+    {
+      "id": "mount-heng-hunan",
+      "name": "Mount Heng, Hunan",
+      "zh": "南岳衡山",
+      "direction": "South",
+      "province": "Hunan",
+      "elevation": 1300.2,
+      "note": "The southern mountain rises above the Xiang River basin in Hunan. Zhurong Peak is its highest summit.",
+      "source": "https://en.wikipedia.org/wiki/Mount_Heng_(Hunan)",
+      "wikidata": "Q644965",
+      "lat": 27.301667,
+      "lon": 112.684722
+    },
+    {
+      "id": "mount-heng-shanxi",
+      "name": "Mount Heng, Shanxi",
+      "zh": "北岳恒山",
+      "direction": "North",
+      "province": "Shanxi",
+      "elevation": 2017,
+      "note": "The northern mountain stands near Hunyuan in Shanxi. Temples occupy its slopes above the valleys.",
+      "source": "https://en.wikipedia.org/wiki/Mount_Heng_(Shanxi)",
+      "wikidata": "Q1323539",
+      "lat": 39.67169,
+      "lon": 113.72596
+    },
+    {
+      "id": "mount-song",
+      "name": "Mount Song",
+      "zh": "嵩山",
+      "direction": "Center",
+      "province": "Henan",
+      "elevation": 1512,
+      "note": "The central mountain near Dengfeng includes Taishi and Shaoshi. Shaolin Temple stands at the foot of Shaoshi.",
+      "source": "https://en.wikipedia.org/wiki/Mount_Song",
+      "wikidata": "Q1140980",
+      "lat": 34.484722,
+      "lon": 112.960278
+    }
+  ]
+}
